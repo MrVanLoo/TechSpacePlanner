@@ -1,0 +1,33 @@
+// Smoke test: node tests/smoke.mjs  (run `npm run build` first)
+// Loads dist/index.html in Chromium, checks both built-in rooms, the library, and loading a scan zip.
+import {readFileSync, existsSync} from "node:fs";
+import {createRequire} from "node:module";
+const require = createRequire(import.meta.url);
+const {chromium} = require("playwright");
+const root = new URL("..", import.meta.url).pathname;
+const html = readFileSync(root + "dist/index.html", "utf8");
+const browser = await chromium.launch();
+const page = await browser.newPage({viewport: {width: 1200, height: 1000}});
+const errors = []; page.on("pageerror", e => errors.push(e.message));
+await page.route(/jszip/, r => r.fulfill({path: require.resolve("jszip/dist/jszip.min.js")}));
+await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+await page.setContent(`<!doctype html><html><head><meta charset=utf8></head><body>${html}</body></html>`);
+await page.waitForTimeout(500);
+const issues = () => page.$eval("#fIssues", e => +e.textContent);
+const fail = m => { console.error("FAIL:", m); process.exitCode = 1; };
+await page.selectOption("#preset", "sugg"); await page.waitForTimeout(150);
+if (await issues() !== 0) fail("Lab 'FTC field layout' preset should have 0 conflicts");
+await page.selectOption("#add", "mill"); await page.waitForTimeout(150);
+if (!(await page.$eval("#iName", e => e.value)).startsWith("Vertical mill")) fail("Adding a mill should select it");
+await page.selectOption("#room", "shop"); await page.waitForTimeout(150);
+if (!(await page.$eval("#facts", e => e.textContent)).includes("685")) fail("Shop should report 685 ft²");
+const zip = root + "scans-private/Pioneer_Machine_Shop.zip";
+if (existsSync(zip)) {
+  await page.setInputFiles("#file", zip); await page.waitForTimeout(1500);
+  if (!(await page.$eval("#loadMsg", e => e.textContent)).startsWith("Loaded")) fail("Loading a scan zip should succeed");
+} else console.log("skip: no private scan zip to test loading");
+for (const w of [1200, 400]) { await page.setViewportSize({width: w, height: 900}); await page.waitForTimeout(100);
+  if (await page.evaluate(() => document.documentElement.scrollWidth) > w) fail(`Horizontal scroll at ${w}px`); }
+if (errors.length) fail("Page errors: " + errors.join(" | "));
+await browser.close();
+if (!process.exitCode) console.log("smoke test passed");

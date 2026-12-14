@@ -1,0 +1,4 @@
+node_modules/
+scans-private/
+*.zip
+.DS_Store

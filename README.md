@@ -1,0 +1,13 @@
+# Tech space planner
+
+A to-scale planner for labs, makerspaces and machine shops, built from LiDAR room scans (LagarScan exports). Drag benches, machines, storage and practice areas such as an FTC field into a room. Every item has a clearance zone, and the page flags overlaps, tight gaps and blocked doors as you work. Teams save rooms and named layouts to a shared database when the page runs as a claude.ai artifact.
+
+Made for A2 STEAM FTC teams 25905 and 32002.
+
+```
+npm install
+npm run build   # dist/index.html
+npm test        # build + smoke test
+```
+
+Open `dist/index.html` in a browser to use it locally. Team saving needs the claude.ai artifact; offline, work is kept in the browser. See [HANDOFF.md](HANDOFF.md) for the data model, rules, parser notes and open items.

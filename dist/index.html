@@ -1,0 +1,470 @@
+<title>Tech space planner</title>
+<meta name="claude:search" content="A to-scale planner for technical spaces such as labs, makerspaces and machine shops, built from LiDAR room scans. Pick a room or load a new scan, add machines, benches, storage and practice areas from a library, and drag them into place; each item has a clearance zone, and the page flags overlaps, tight gaps and blocked doors as you move things. The team can save and compare named layouts per room. Resembles an architect's space-planning or shop-layout tool.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a planning tool a team uses together
+   IDEA an architect's space-planning sheet for a shop or lab, with clearance zones drawn the way safety layouts mark them
+   PICTURE the to-scale plan of the chosen room, full width, live as pieces are dragged
+   COLOUR white sheet, ink, steel blue-grey for machines, field-mat grey for practice areas, teal for clearances, amber for conflicts
+   TYPE Libre Caslon Text title + Inter
+   LAYOUT room switcher and figures across the top, toolbar, plan full width, details/issues/saved below; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#14161a,#e7eaec);--mute:light-dark(#5b636b,#9aa4ab);--rule:light-dark(#d9dee2,#2a3439);--floor:light-dark(#f6f7f8,#151c1f);--grid:light-dark(#e6e9ec,#1e272b);--panel:light-dark(#f3f5f6,#162024);--item:light-dark(#e3e8ec,#2a363c);--itemS:light-dark(#8a96a0,#6a7880);--lock:light-dark(#c9d0d6,#3a464c);--mach:light-dark(#c3d3e3,#2b4055);--machS:light-dark(#3d5a78,#8fb0d0);--teal:light-dark(#0b5d63,#5fc1c8);--mat:#5a5f66;--warn:light-dark(#c25e00,#ffa53d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+h1{font:400 clamp(30px,4vw,46px)/1.05 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0}
+.roomrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.roomrow select{font-size:16px;font-weight:600;padding:7px 10px;border-radius:7px;border:1px solid var(--ink);background:var(--bg);max-width:100%}
+.facts{color:var(--mute);font-size:14px}
+.figs{display:flex;gap:28px;flex-wrap:wrap}
+.fig{display:flex;flex-direction:column}
+.fig b{font:600 28px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig span{color:var(--mute);font-size:13px}
+.ok{color:var(--teal)}.bad{color:var(--warn)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 10px}
+.bar .sep{width:1px;height:28px;background:var(--rule);margin:0 4px}
+button,select,input{font:inherit;color:inherit}
+button,.filebtn{background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:7px 12px;min-height:38px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center}
+button:hover,.filebtn:hover{border-color:var(--itemS)}button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,.filebtn:focus-within{outline:2px solid var(--teal);outline-offset:1px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.danger{color:var(--warn)}
+button:disabled{opacity:.45;cursor:default}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+select{background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:7px 8px;min-height:38px}
+select.add{max-width:13em;background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+label.inl{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
+input[type=number],input[type=text]{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:16px;width:4.2em}
+input[type=text]{width:100%}
+.planwrap{border:1px solid var(--rule);border-radius:10px;background:var(--floor);overflow:hidden}
+#plan{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#plan text{font-family:Inter,sans-serif;paint-order:stroke;stroke:var(--floor);stroke-linejoin:round;pointer-events:none}
+.drag{cursor:grab;touch-action:none}.drag:active{cursor:grabbing}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:13px;margin-top:8px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
+.card{border-top:2px solid var(--ink);padding-top:10px}
+.card h2{font:600 16px/1.3 Inter,sans-serif;margin:0 0 10px}
+.muted{color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+ul.issues{list-style:none;padding:0;margin:0}
+ul.issues li{padding:8px 0;border-bottom:1px solid var(--rule);display:flex;gap:10px;cursor:pointer}
+ul.issues li::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-top:6px}
+ul.issues li.good::before{background:var(--teal)}
+ul.saved{list-style:none;padding:0;margin:8px 0 0}
+ul.saved li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule)}
+ul.saved li b{font-weight:500;overflow-wrap:anywhere}
+ul.saved li small{display:block;color:var(--mute);font-size:13px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+#loadMsg{font-size:13px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cols .card:last-child{grid-column:1/-1}}
+@media(max-width:640px){header{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}.fig b{font-size:22px}.bar .sep{display:none}}
+</style>
+
+<div class="band">
+<header>
+  <div>
+    <h1>Tech space planner</h1>
+    <div class="roomrow">
+      <select id="room" aria-label="Room"></select>
+      <label class="filebtn" title="Load a LagarScan .zip or scan.json">Load a scan…<input type="file" id="file" accept=".zip,.json,application/zip,application/json"></label>
+      <button id="rmRoom" class="danger" hidden>Remove room</button>
+      <span class="facts" id="facts"></span>
+    </div>
+    <div id="loadMsg" class="muted" aria-live="polite"></div>
+  </div>
+  <div class="figs" aria-live="polite">
+    <div class="fig"><b id="fIssues">–</b><span>Conflicts</span></div>
+    <div class="fig"><b id="fTight">–</b><span>Tightest gap</span></div>
+    <div class="fig"><b id="fOpen">–</b><span>Open floor</span></div>
+  </div>
+</header>
+
+<div class="bar" role="toolbar" aria-label="Layout tools">
+  <select id="add" class="add" aria-label="Add an item"></select>
+  <select id="preset" aria-label="Start from"></select>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+  <button id="flip" title="Mirror the plan top to bottom">Flip view</button>
+  <span class="sep"></span>
+  <label class="inl">Default clearance <input type="number" id="walk" min="0" max="8" step="0.5"> ft</label>
+  <label class="inl"><input type="checkbox" id="showWalk" checked> Show clearances</label>
+</div>
+
+<div class="planwrap"><svg id="plan" tabindex="0" aria-label="Floor plan of the selected room"></svg></div>
+<div class="legend">
+  <span><i style="background:var(--item);border:1px solid var(--itemS)"></i>Movable</span>
+  <span><i style="background:var(--mach);border:1px solid var(--machS)"></i>Machine</span>
+  <span><i style="background:var(--lock)"></i>Locked / built-in</span>
+  <span><i style="background:var(--mat)"></i>Practice area</span>
+  <span><i style="border:1.5px dashed var(--teal);border-radius:5px;background:color-mix(in srgb,var(--teal) 8%,transparent)"></i>Clearance zone</span>
+  <span><i style="border:1.5px dashed var(--warn)"></i>Conflict</span>
+  <span>Grid: 1 ft</span>
+</div>
+
+<div class="cols">
+  <section class="card"><h2>Selected</h2><div id="selBody"></div></section>
+  <section class="card"><h2>Conflicts</h2><ul class="issues" id="issues"></ul></section>
+  <section class="card">
+    <h2>Saved layouts for this room</h2>
+    <div class="row"><input type="text" id="saveName" placeholder="Layout name, e.g. Mill by the window" maxlength="60"><button class="pri" id="saveBtn">Save for the team</button></div>
+    <p class="muted" id="saveMsg">Connecting…</p>
+    <ul class="saved" id="savedList"></ul>
+  </section>
+</div>
+<p class="note" id="note"></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+function parseScan(scan,meta,fallbackName){
+  const FT=3.28084,room=(scan.rooms||[scan])[0];
+  if(!room||!room.walls||!room.floors||!room.floors.length)throw new Error("This file has no room walls or floor in it.");
+  const M=t=>(p)=>[t[0]*p[0]+t[4]*p[1]+t[8]*p[2]+t[12],t[1]*p[0]+t[5]*p[1]+t[9]*p[2]+t[13],t[2]*p[0]+t[6]*p[1]+t[10]*p[2]+t[14]];
+  const lw=room.walls.reduce((a,b)=>b.dimensions[0]>a.dimensions[0]?b:a);
+  const ang=Math.atan2(lw.transform[2],lw.transform[0]),c=Math.cos(-ang),s=Math.sin(-ang);
+  const R=p=>[(c*p[0]-s*p[2])*FT,(s*p[0]+c*p[2])*FT];
+  const fl=room.floors[0],fm=M(fl.transform),floorY=fl.transform[13];
+  let poly=(fl.polygonCorners||[]).map(p=>R(fm([p[0],p[1],p[2]||0])));
+  if(poly.length<3)throw new Error("The floor outline is missing from this scan.");
+  const seg=o=>{const m=M(o.transform),d=o.dimensions;return [R(m([-d[0]/2,0,0])),R(m([d[0]/2,0,0]))];};
+  const box=o=>{const m=M(o.transform),d=o.dimensions,pts=[];for(const a of[-1,1])for(const b of[-1,1])pts.push(R(m([a*d[0]/2,0,b*d[2]/2])));
+    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return {x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),d:Math.max(...ys)-Math.min(...ys),h:d[1]*FT,bottom:(o.transform[13]-d[1]/2-floorY)*FT};};
+  let doors=(room.doors||[]).map(o=>({p:seg(o),w:o.dimensions[0]*FT,kind:"door"}));
+  let opens=(room.openings||[]).map(o=>({p:seg(o),w:o.dimensions[0]*FT,kind:"opening"}));
+  let wins=(room.windows||[]).map(o=>({p:seg(o)}));
+  const cats={table:"Table",storage:"Storage",sofa:"Sofa",sink:"Sink",stairs:"Stairs",refrigerator:"Refrigerator",oven:"Oven",stove:"Stove",dishwasher:"Dishwasher",washerDryer:"Washer/dryer",toilet:"Toilet",bathtub:"Tub",bed:"Bed",fireplace:"Fireplace",television:"TV"};
+  const fixed=new Set(["stairs","sink","refrigerator","oven","stove","dishwasher","washerDryer","toilet","bathtub","fireplace"]);
+  let items=[];
+  for(const o of room.objects||[]){const cat=Object.keys(o.category||{})[0]||"object";if(cat==="chair")continue;const b=box(o);b.cat=cat;b.low=Object.keys(o.confidence||{})[0]==="low";items.push(b);}
+  let xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),X=Math.max(...xs)-x0,Y=Math.max(...ys)-y0;
+  const swap=Y>X;
+  const tp=p=>swap?[p[1]-y0,X-(p[0]-x0)]:[p[0]-x0,p[1]-y0];
+  const tb=b=>{const a=tp([b.x,b.y]),e=tp([b.x+b.w,b.y+b.d]);return Object.assign({},b,{x:Math.min(a[0],e[0]),y:Math.min(a[1],e[1]),w:Math.abs(e[0]-a[0]),d:Math.abs(e[1]-a[1])});};
+  poly=poly.map(tp);doors.forEach(d=>d.p=d.p.map(tp));opens.forEach(d=>d.p=d.p.map(tp));wins.forEach(d=>d.p=d.p.map(tp));items=items.map(tb);
+  xs=poly.map(p=>p[0]);ys=poly.map(p=>p[1]);const BW=Math.max(...xs),BH=Math.max(...ys);
+  const r2=v=>Math.round(v*100)/100,count={};
+  const out=items.map((b,k)=>{count[b.cat]=(count[b.cat]||0)+1;const over=b.bottom>1;
+    const nearWall=Math.min(b.x,b.y,BW-(b.x+b.w),BH-(b.y+b.d))<0.75;
+    return {id:"i"+k,name:(cats[b.cat]||b.cat.replace(/^./,m=>m.toUpperCase()))+" "+count[b.cat],kind:b.cat,x:r2(b.x),y:r2(b.y),w:r2(b.w),d:r2(b.d),h:r2(b.h),low:b.low?1:0,over:over?1:0,lock:(over||fixed.has(b.cat)||(b.cat==="storage"&&nearWall))?1:0};});
+  for(const c of Object.keys(count))if(count[c]===1)out.forEach(i=>{if(i.kind===c)i.name=i.name.replace(/ 1$/,"");});
+  const ceil=Math.max(...room.walls.map(w=>w.dimensions[1]))*FT;
+  let area=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];area+=a[0]*b[1]-b[0]*a[1];}
+  const rp=p=>[r2(p[0]),r2(p[1])];
+  return {name:(meta&&meta.name)||fallbackName||"Scanned room",poly:poly.map(rp),
+    doors:doors.concat(opens).map(d=>({p:d.p.map(rp),w:r2(d.w),kind:d.kind})),windows:wins.map(d=>({p:d.p.map(rp)})),
+    items:out,ceil:r2(ceil),area:Math.round(Math.abs(area/2)*10)/10,scanned:meta&&meta.createdAt?new Date((meta.createdAt+978307200)*1000).toISOString().slice(0,10):""};
+}
+if(typeof module!=="undefined")module.exports=parseScan;
+
+const SNAP=0.25;
+const LIB=[
+ ["Work surfaces",[["table","Table",6,2.5],["bench","Workbench",6,3],["standbench","Standing bench",5,2.5],["elecbench","Electronics bench",5,2.5],["assembly","Assembly table",8,4]]],
+ ["Machines",[["lathe","Lathe",5,2.5,3],["mill","Vertical mill",5,4.5,3],["drillpress","Drill press",2,2,3],["bandsaw","Bandsaw",2.5,3,3],["grinder","Bench grinder stand",2,2,3],["printer","3D printer on stand",2,2,2],["laser","Laser cutter",4.5,3,3],["cnc","CNC router",6,5,3]]],
+ ["Storage",[["cart","Tool cart",3,1.5],["shelf","Shelf",4,1.5],["cabinet","Cabinet",3,2],["flam","Flammables cabinet",3.6,1.6],["lockers","Parts bins",6,1.5]]],
+ ["Practice and test",[["field","FTC field",12.17,12.17,3],["testarea","Open test area",10,10,2]]],
+ ["Safety",[["eyewash","Eyewash station",2,1.5,3],["firstaid","First aid station",2,1,3]]],
+ ["Other",[["custom","Custom item",4,2]]]];
+const LIBK={};LIB.forEach(([g,a])=>a.forEach(e=>LIBK[e[0]]={kind:e[0],name:e[1],w:e[2],d:e[3],clr:e[4],group:g}));
+const isMach=k=>LIBK[k]&&LIBK[k].group==="Machines",isArea=k=>LIBK[k]&&LIBK[k].group==="Practice and test";
+const LAB={name:"A2 STEAM Lab",poly:[[0,0],[40.94,0],[40.94,23.52],[4.36,23.52],[4.36,27.88],[0,27.88]],
+ doors:[{p:[[2.1,0],[8.14,0]],w:6.04,kind:"door"}],windows:[[11,15],[17,21],[24,28],[30,33.6]].map(([a,b])=>({p:[[a,0],[b,0]]})),
+ ceil:19.33,area:981.5,flip:1,
+ note:"Window positions and the inward door swing are estimates. The loft is storage only and isn't shown.",
+ items:[
+ {id:"t1",name:"Table 1",kind:"table",x:28.97,y:1.27,w:3.43,d:2.3,low:1},
+ {id:"s1",name:"Storage",kind:"storage",x:29.88,y:12.82,w:2.44,d:8.14,low:1},
+ {id:"t2",name:"Table 2",kind:"table",x:0.74,y:13.3,w:2.05,d:2.0},
+ {id:"s2",name:"Cabinet run",kind:"storage",x:29.95,y:20.97,w:7.12,d:2.15,lock:1},
+ {id:"so",name:"Sofa",kind:"sofa",x:0.01,y:5.85,w:2.87,d:6.29},
+ {id:"s3",name:"Counter",kind:"storage",x:38.46,y:0.56,w:2.48,d:5.99,low:1,lock:1},
+ {id:"s4",name:"Cabinet",kind:"storage",x:0.28,y:0,w:1.8,d:2.73,low:1},
+ {id:"t3",name:"Table 3",kind:"table",x:21.88,y:3.36,w:4.55,d:2.84},
+ {id:"t4",name:"Table 4",kind:"table",x:23.91,y:9.78,w:2.59,d:4.6},
+ {id:"s5",name:"Cabinet",kind:"storage",x:34.7,y:0,w:2.53,d:2.52,low:1,lock:1},
+ {id:"st",name:"Stairs to loft",kind:"stairs",x:0.01,y:18.99,w:3.7,d:7.12,lock:1},
+ {id:"up",name:"Upper cabinets",kind:"storage",x:39.6,y:0.64,w:1.34,d:22.88,lock:1,over:1},
+ {id:"t5",name:"Table 5",kind:"table",x:8.6,y:8.3,w:2.75,d:5.3},
+ {id:"t6",name:"Table 6",kind:"table",x:13.15,y:17.69,w:2.47,d:3.71},
+ {id:"sk",name:"Sink",kind:"sink",x:38.67,y:3.73,w:1.61,d:1.96,lock:1,over:1},
+ {id:"s6",name:"Base cabinets",kind:"storage",x:38.55,y:8.84,w:2.39,d:14.18,lock:1},
+ {id:"t7",name:"Table 7",kind:"table",x:21.34,y:18.11,w:2.33,d:4.13}],
+ sugg:{label:"FTC field layout",remove:["so"],add:[{id:"field",name:"FTC field",kind:"field",x:9.32,y:5.71,w:12.17,d:12.17,clr:3}],moves:{t1:[21.55,0.3,3.43,2.3],t2:[34.55,10.8,2,2.05],t3:[24.8,12.8,2.84,4.55],t4:[27.05,3.3,4.6,2.59],t5:[27.05,8.05,5.3,2.75],t6:[3.8,10.05,2.47,3.71],t7:[23.55,21.05,4.13,2.33]}}};
+const SHOP=Object.assign({"name":"Pioneer Machine Shop","poly":[[39.05,17.63],[0.41,17.63],[0,0],[39.05,0]],"doors":[{"p":[[22.84,0],[25.45,0]],"w":2.61,"kind":"door"},{"p":[[39.05,11.26],[39.05,14.25]],"w":2.99,"kind":"door"},{"p":[[0.37,15.91],[0.29,12.34]],"w":3.57,"kind":"opening"}],"windows":[{"p":[[25.51,17.63],[17.57,17.63]]},{"p":[[15.08,0],[21.96,0]]},{"p":[[2.27,0],[13.16,0]]}],"items":[{"id":"i0","name":"Storage 1","kind":"storage","x":1.25,"y":0,"w":20.27,"d":2.54,"h":3.22,"low":1,"over":0,"lock":1},{"id":"i1","name":"Storage 2","kind":"storage","x":0.16,"y":6.89,"w":2.19,"d":3.65,"h":3.15,"low":1,"over":0,"lock":1},{"id":"i2","name":"Storage 3","kind":"storage","x":0.41,"y":16.47,"w":6.05,"d":1.16,"h":3.11,"low":1,"over":0,"lock":1},{"id":"i3","name":"Storage 4","kind":"storage","x":6.51,"y":16.63,"w":4.77,"d":1,"h":7.42,"low":0,"over":0,"lock":1},{"id":"i4","name":"Storage 5","kind":"storage","x":28.51,"y":15.69,"w":7.85,"d":1.94,"h":7.03,"low":0,"over":0,"lock":1},{"id":"i5","name":"Storage 6","kind":"storage","x":0.07,"y":2.94,"w":1.31,"d":8.17,"h":2.44,"low":1,"over":1,"lock":1},{"id":"i6","name":"Table 1","kind":"table","x":13.27,"y":4.8,"w":6.21,"d":4.71,"h":3.24,"low":0,"over":0,"lock":0},{"id":"i7","name":"Table 2","kind":"table","x":16.69,"y":14.31,"w":5.16,"d":3.03,"h":3.21,"low":0,"over":0,"lock":0},{"id":"i8","name":"Table 3","kind":"table","x":11.57,"y":12.57,"w":5.21,"d":4.24,"h":2.69,"low":0,"over":0,"lock":0},{"id":"i9","name":"Storage 7","kind":"storage","x":1.27,"y":17.24,"w":6.2,"d":0.39,"h":2.11,"low":1,"over":1,"lock":1},{"id":"i10","name":"Storage 8","kind":"storage","x":6.71,"y":5.07,"w":4.21,"d":5.66,"h":3.26,"low":1,"over":0,"lock":0},{"id":"i11","name":"Table 4","kind":"table","x":28.59,"y":7.03,"w":4.56,"d":4.36,"h":3.27,"low":0,"over":0,"lock":0}],"ceil":14.3,"area":684.9,"scanned":"2026-12-14"},{note:"The scanner has no machine category, so machines show up as “Storage” or “Table” boxes: rename them, set their clearance, and lock the heavy ones. The tall, narrow door beside the windows is unconfirmed."});
+const BUILTIN={lab:LAB,shop:SHOP};
+const cp=o=>JSON.parse(JSON.stringify(o));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fi=f=>{const t=Math.round(Math.max(0,f)*12);return `${Math.floor(t/12)}′${t%12}″`;};
+const snap=v=>Math.round(v/SNAP)*SNAP;
+const r2=v=>Math.round(v*100)/100;
+const svg=$("plan");
+
+let dbRooms={},ST=null,hist=[],sel=null,G=null,db=null;
+try{ST=JSON.parse(localStorage.getItem("room-planner-v2")||"null");}catch(e){}
+if(!ST||!ST.rooms)ST={cur:"lab",rooms:{},local:{}};
+const roomDef=id=>BUILTIN[id]||dbRooms[id]||(ST.local||{})[id]||null;
+const S=()=>ST.rooms[ST.cur];
+function persist(){try{localStorage.setItem("room-planner-v2",JSON.stringify(ST));}catch(e){}}
+function norm(s){
+  if(!s||!s.items)return s;
+  if(s.field){if(!s.items.some(i=>i.kind==="field"))s.items.unshift({id:"field",name:"FTC field",kind:"field",x:s.field.x,y:s.field.y,w:12.17,d:12.17,clr:s.drvGap||3,lock:0,low:0,over:0});delete s.field;delete s.drvGap;}
+  if(s.walkGap==null)s.walkGap=2;if(s.seq==null)s.seq=100;return s;
+}
+Object.values(ST.rooms).forEach(norm);
+
+function pip(x,y,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
+function geom(def){
+  const poly=def.poly,xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),BW=Math.max(...xs),BH=Math.max(...ys);
+  const zones=def.doors.map(d=>{const [a,b]=d.p,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,t=[dx/len,dy/len];let n=[-t[1],t[0]];
+    const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(!pip(mx+n[0]*0.6,my+n[1]*0.6,poly))n=[-n[0],-n[1]];
+    const leaf=d.kind==="door"?(d.w>4.5?d.w/2:d.w):3,pts=[a,b,[a[0]+n[0]*leaf,a[1]+n[1]*leaf],[b[0]+n[0]*leaf,b[1]+n[1]*leaf]];
+    const zx=pts.map(p=>p[0]),zy=pts.map(p=>p[1]);
+    return {x:Math.min(...zx),y:Math.min(...zy),w:Math.max(...zx)-Math.min(...zx),d:Math.max(...zy)-Math.min(...zy),kind:d.kind,a,b,t,n,leaf,dbl:d.kind==="door"&&d.w>4.5};});
+  const edges=poly.map((p,i)=>{const q=poly[(i+1)%poly.length];return {x:Math.min(p[0],q[0]),y:Math.min(p[1],q[1]),w:Math.abs(q[0]-p[0]),d:Math.abs(q[1]-p[1])};});
+  return {poly,BW,BH,zones,edges,VB:{x:-1.2,y:-1.6,w:BW+2.4,h:BH+2.8}};
+}
+const hit=(a,b)=>a.x<b.x+b.w-1e-6&&b.x<a.x+a.w-1e-6&&a.y<b.y+b.d-1e-6&&b.y<a.y+a.d-1e-6;
+const rdist=(p,q)=>Math.hypot(Math.max(q.x-(p.x+p.w),p.x-(q.x+q.w),0),Math.max(q.y-(p.y+p.d),p.y-(q.y+q.d),0));
+function inRoom(r){const e=0.3,P=G.poly;
+  if(![[r.x+e,r.y+e],[r.x+r.w-e,r.y+e],[r.x+e,r.y+r.d-e],[r.x+r.w-e,r.y+r.d-e]].every(([x,y])=>pip(x,y,P)))return false;
+  return !P.some(([x,y])=>x>r.x+e&&x<r.x+r.w-e&&y>r.y+e&&y<r.y+r.d-e);}
+const clr=i=>i.clr!=null?i.clr:S().walkGap;
+function findSpot(w,d,skipId){
+  const floor=S().items.filter(i=>!i.over&&i.id!==skipId),best=obs=>{let b=null;
+    for(let x=0;x<=G.BW-w+1e-6;x+=0.5)for(let y=0;y<=G.BH-d+1e-6;y+=0.5){const F={x,y,w,d};if(!inRoom(F))continue;
+      let ovl=0,md=Infinity;for(const o of obs){if(hit(F,o))ovl+=(Math.min(F.x+w,o.x+o.w)-Math.max(F.x,o.x))*(Math.min(F.y+d,o.y+o.d)-Math.max(F.y,o.y));else md=Math.min(md,rdist(F,o));}
+      for(const e of G.edges)md=Math.min(md,rdist(F,e)+0.5);
+      if(!b||ovl<b.ovl-1e-6||(Math.abs(ovl-b.ovl)<1e-6&&md>b.md))b={x,y,ovl,md};}
+    return b;};
+  let b=best(floor.concat(G.zones)),moved=false;if(b&&b.ovl>0){moved=true;const b2=best(floor.filter(i=>i.lock).concat(G.zones));if(b2)b=b2;}
+  return b?{x:snap(b.x),y:snap(b.y),moved}:{x:snap((G.BW-w)/2),y:snap((G.BH-d)/2),moved:true};
+}
+function preset(id,p){
+  const def=roomDef(id);let items=cp(def.items).map(i=>Object.assign({lock:0,low:0,over:0},i));
+  if(p==="sugg"&&def.sugg){items=items.filter(i=>!def.sugg.remove.includes(i.id));items.forEach(i=>{const m=def.sugg.moves[i.id];if(m)[i.x,i.y,i.w,i.d]=m;});items=cp(def.sugg.add).map(i=>Object.assign({lock:0,low:0,over:0},i)).concat(items);}
+  if(p==="empty")items=items.filter(i=>i.lock);
+  return {items,walkGap:2,showWalk:true,flip:def.flip?1:0,preset:p,seq:100};
+}
+function push(){hist.push(JSON.stringify(S()));if(hist.length>60)hist.shift();}
+function gapsOf(F){
+  const obs=S().items.filter(i=>!i.over&&i.id!==F.id).concat(G.zones,G.edges),g={l:Infinity,r:Infinity,t:Infinity,b:Infinity};
+  for(const o of obs){const ov=o.y<F.y+F.d&&F.y<o.y+o.d,oh=o.x<F.x+F.w&&F.x<o.x+o.w;
+    if(ov&&o.x+o.w<=F.x+1e-6)g.l=Math.min(g.l,F.x-(o.x+o.w));
+    if(ov&&o.x>=F.x+F.w-1e-6)g.r=Math.min(g.r,o.x-(F.x+F.w));
+    if(oh&&o.y+o.d<=F.y+1e-6)g.t=Math.min(g.t,F.y-(o.y+o.d));
+    if(oh&&o.y>=F.y+F.d-1e-6)g.b=Math.min(g.b,o.y-(F.y+F.d));}
+  return g;
+}
+function analyze(){
+  const s=S(),out=[],bad=new Set(),floor=s.items.filter(i=>!i.over);let tight=Infinity;
+  const zname=z=>z.kind==="door"?"the door swing":"the doorway";
+  for(const i of floor){
+    for(const z of G.zones)if(hit(i,z)){out.push({t:`${i.name} blocks ${zname(z)}`,id:i.id});bad.add(i.id);}
+    if(!inRoom(i)&&i.kind!=="stairs"){out.push({t:`${i.name} runs past a wall`,id:i.id});bad.add(i.id);}
+  }
+  for(let a=0;a<floor.length;a++)for(let b=a+1;b<floor.length;b++){const p=floor[a],q=floor[b];
+    if(hit(p,q)){out.push({t:`${p.name} overlaps ${q.name}`,id:p.id});bad.add(p.id);bad.add(q.id);continue;}
+    if(p.lock&&q.lock)continue;
+    const gp=rdist(p,q),nd=Math.max(clr(p),clr(q));
+    if(gp>0.05){tight=Math.min(tight,gp);if(gp<nd-1e-6){const who=clr(p)>=clr(q)?p:q,oth=who===p?q:p;
+      out.push({t:`${oth.name} is ${fi(gp)} from ${who.name} (needs ${fi(nd)})`,id:oth.id});bad.add(p.id);bad.add(q.id);}}}
+  return {out,bad,tight};
+}
+function labelFits(name,w,d,fs){const len=name.length*fs*0.58;if(len<w-0.3&&fs*1.3<d)return 0;if(len<d-0.3&&fs*1.3<w)return 1;return -1;}
+const P=pts=>pts.map((p,i)=>(i?"L":"M")+r2(p[0])+" "+r2(p[1])).join("")+"Z";
+function render(){
+  const s=S(),def=roomDef(ST.cur),VB=G.VB,flip=!!s.flip,A0=G.BH;
+  svg.setAttribute("viewBox",`${VB.x} ${flip?A0-(VB.y+VB.h):VB.y} ${VB.w} ${VB.h}`);
+  const px=svg.clientWidth/VB.w||20,fs=Math.max(12/px,0.32),A=analyze();
+  let h=`<defs><pattern id="hz" width="0.6" height="0.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="0.6" stroke="var(--warn)" stroke-width="0.18" opacity=".55"/></pattern><clipPath id="roomclip"><path d="${P(G.poly)}"/></clipPath></defs>`;
+  h+=`<path d="${P(G.poly)}" fill="var(--bg)"/>`;
+  let gl="";for(let x=1;x<G.BW;x++)gl+=`M${x} 0V${G.BH}`;for(let y=1;y<G.BH;y++)gl+=`M0 ${y}H${G.BW}`;
+  h+=`<path d="${gl}" stroke="var(--grid)" stroke-width="0.04" clip-path="url(#roomclip)"/>`;
+  if(s.showWalk!==false){h+=`<g clip-path="url(#roomclip)">`;for(const i of s.items){const c=clr(i);if(i.over||c<=0)continue;
+    h+=`<rect x="${i.x-c}" y="${i.y-c}" width="${i.w+2*c}" height="${i.d+2*c}" rx="${c}" fill="var(--teal)" fill-opacity="${isMach(i.kind)?0.09:0.05}" stroke="${A.bad.has(i.id)?"var(--warn)":"var(--teal)"}" stroke-opacity="0.55" stroke-width="0.05" stroke-dasharray="0.25 0.2" pointer-events="none"/>`;}h+=`</g>`;}
+  for(const z of G.zones){
+    if(z.kind==="door"){const leaves=z.dbl?[[z.a,z.t],[z.b,[-z.t[0],-z.t[1]]]]:[[z.a,z.t]],Lf=z.leaf;
+      for(const [H,tt] of leaves){const o=[H[0]+z.n[0]*Lf,H[1]+z.n[1]*Lf],c=[H[0]+tt[0]*Lf,H[1]+tt[1]*Lf],cr=(o[0]-H[0])*(c[1]-H[1])-(o[1]-H[1])*(c[0]-H[0]);
+        h+=`<path d="M${r2(H[0])} ${r2(H[1])}L${r2(o[0])} ${r2(o[1])}A${r2(Lf)} ${r2(Lf)} 0 0 ${cr>0?1:0} ${r2(c[0])} ${r2(c[1])}" fill="none" stroke="var(--mute)" stroke-width="0.06" stroke-dasharray="0.2 0.15"/>`;}}
+    else h+=`<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.d}" fill="none" stroke="var(--mute)" stroke-width="0.05" stroke-dasharray="0.2 0.15"/>`;
+  }
+  h+=`<path d="${P(G.poly)}" fill="none" stroke="var(--ink)" stroke-width="0.32" stroke-linejoin="miter"/>`;
+  for(const z of G.zones){h+=`<line x1="${z.a[0]}" y1="${z.a[1]}" x2="${z.b[0]}" y2="${z.b[1]}" stroke="var(--bg)" stroke-width="0.4"/>`;
+    for(const p of [z.a,z.b])h+=`<line x1="${r2(p[0]-z.n[0]*0.2)}" y1="${r2(p[1]-z.n[1]*0.2)}" x2="${r2(p[0]+z.n[0]*0.2)}" y2="${r2(p[1]+z.n[1]*0.2)}" stroke="var(--ink)" stroke-width="0.1"/>`;}
+  for(const w of def.windows){const [a,b]=w.p,l=`x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"`;h+=`<line ${l} stroke="var(--teal)" stroke-width="0.34"/><line ${l} stroke="var(--bg)" stroke-width="0.22"/><line ${l} stroke="var(--teal)" stroke-width="0.05"/>`;}
+  const order=i=>i.over?2:isArea(i.kind)?0:1;
+  for(const i of s.items.slice().sort((a,b)=>order(a)-order(b))){
+    const b=A.bad.has(i.id),sl=sel===i.id,lk=i.lock,area=isArea(i.kind),mach=isMach(i.kind);
+    const fill=i.over?"none":i.kind==="field"?"var(--mat)":area?"color-mix(in srgb,var(--mat) 18%,var(--bg))":lk?"var(--lock)":mach?"var(--mach)":"var(--item)";
+    const stroke=b?"var(--warn)":sl?"var(--teal)":mach?"var(--machS)":i.kind==="field"?"#2b2f34":"var(--itemS)";
+    h+=`<g class="${lk?"":"drag"}" data-id="${esc(i.id)}"><rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.d}" rx="${area?0:0.12}" fill="${fill}" stroke="${stroke}" stroke-width="${b||sl?0.16:mach||area?0.09:0.05}" ${i.over||(area&&i.kind!=="field")?'stroke-dasharray="0.35 0.2"':""}/>`;
+    if(i.kind==="field"){let tl="";for(let k=1;k<6;k++){const px2=i.x+k*i.w/6,py2=i.y+k*i.d/6;tl+=`M${r2(px2)} ${i.y}v${i.d}M${i.x} ${r2(py2)}h${i.w}`;}h+=`<path d="${tl}" stroke="#6c727a" stroke-width="0.05"/>`;}
+    if(b)h+=`<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.d}" fill="url(#hz)"/>`;
+    const nm=i.name+(i.low?" (check)":""),lf=labelFits(nm,i.w,i.d,fs),lf2=labelFits(i.name,i.w,i.d,fs),t=lf>=0?nm:i.name,o=lf>=0?lf:lf2;
+    h+=`<title>${esc(nm)} · ${fi(i.w)} × ${fi(i.d)}${i.over?"":` · clearance ${fi(clr(i))}`}</title>`;
+    if(o>=0&&!i.over){const cx=i.x+i.w/2,cy=i.y+i.d/2,dark=i.kind==="field";h+=`<text x="${cx}" y="${cy}" font-size="${fs}" fill="${dark?"#fff":"var(--ink)"}" ${dark?'style="stroke:none" font-weight="600"':`stroke-width="${fs*0.3}"`} text-anchor="middle" dominant-baseline="central" ${o?`transform="rotate(-90 ${cx} ${cy})"`:""}>${esc(t)}</text>`;}
+    h+=`</g>`;
+  }
+  const si=sel&&s.items.find(x=>x.id===sel);
+  if(si&&!si.over){const g=gapsOf(si),F=si,need=clr(si);
+    const dim=(x1,y1,x2,y2,v)=>{if(!isFinite(v)||v<0.05)return "";const c=v<need-1e-6?"var(--warn)":"var(--teal)",mx=(x1+x2)/2,my=(y1+y2)/2,hz=y1===y2;
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="0.07"/><path d="${hz?`M${x1} ${y1-0.3}v0.6M${x2} ${y2-0.3}v0.6`:`M${x1-0.3} ${y1}h0.6M${x2-0.3} ${y2}h0.6`}" stroke="${c}" stroke-width="0.07"/><text x="${mx}" y="${hz?my-0.35:my}" ${hz?"":`dx="0.4"`} font-size="${fs}" fill="${c}" stroke-width="${fs*0.35}" font-weight="600" text-anchor="${hz?"middle":"start"}" dominant-baseline="${hz?"auto":"central"}">${fi(v)}</text>`;};
+    const cy=F.y+F.d/2,cx=F.x+F.w/2;
+    h+=dim(F.x-g.l,cy,F.x,cy,g.l)+dim(F.x+F.w,cy,F.x+F.w+g.r,cy,g.r)+dim(cx,F.y-g.t,cx,F.y,g.t)+dim(cx,F.y+F.d,cx,F.y+F.d+g.b,g.b);}
+  if(si){const r=Math.max(15/px,0.45),hx=si.x+si.w,hy=flip?si.y+si.d:si.y;h+=`<g data-rot="${esc(si.id)}" style="cursor:pointer"><title>Rotate 90°</title><circle cx="${hx}" cy="${hy}" r="${r}" fill="var(--teal)" stroke="var(--bg)" stroke-width="${r*0.15}"/><text x="${hx}" y="${hy}" font-size="${r*1.3}" fill="#fff" style="stroke:none" text-anchor="middle" dominant-baseline="central">↻</text></g>`;}
+  if(flip){h=h.replace(/<text([^>]*)>/g,(m,a)=>{const x=+a.match(/ x="([^"]+)"/)[1],y=+a.match(/ y="([^"]+)"/)[1],t=a.match(/ transform="([^"]*)"/);a=a.replace(/ transform="[^"]*"/,"");return `<text${a} transform="translate(${x} ${y}) scale(1 -1) translate(${-x} ${-y})${t?" "+t[1]:""}">`;});
+    svg.innerHTML=`<g transform="matrix(1 0 0 -1 0 ${A0})">${h}</g>`;}else svg.innerHTML=h;
+  const n=A.out.length;
+  $("fIssues").textContent=n;$("fIssues").className=n?"bad":"ok";
+  $("fTight").textContent=isFinite(A.tight)?fi(A.tight):"–";$("fTight").className=isFinite(A.tight)&&A.tight<s.walkGap?"bad":"";
+  $("fOpen").textContent=Math.round(def.area-s.items.filter(i=>!i.over).reduce((t,i)=>t+i.w*i.d,0))+" ft²";
+  $("issues").innerHTML=n?A.out.map(o=>`<li data-id="${esc(o.id)}">${esc(o.t)}</li>`).join(""):`<li class="good">No conflicts. Every item has its clearance.</li>`;
+  $("showWalk").checked=s.showWalk!==false;$("walk").value=s.walkGap;$("preset").value=s.preset||"scan";
+  $("undo").disabled=!hist.length;
+  renderSel();persist();
+}
+function renderSel(){
+  const B=$("selBody"),s=S();
+  if(!sel){B.innerHTML=`<p class="muted">Tap an item to see its measurements. Drag to move; arrow keys nudge 3″ (Shift for 1′); the ↻ handle or R rotates 90°; Delete removes.</p>`;return;}
+  const i=s.items.find(x=>x.id===sel);if(!i){sel=null;return renderSel();}
+  const g=gapsOf(i),f=v=>isFinite(v)?fi(v):"–";
+  B.innerHTML=`<div class="row"><input type="text" id="iName" value="${esc(i.name)}" aria-label="Name" maxlength="40"></div>
+  <div class="row"><label class="inl">W <input type="number" id="iW" step="0.25" min="0.5" max="40" value="${r2(i.w)}"></label><label class="inl">D <input type="number" id="iD" step="0.25" min="0.5" max="40" value="${r2(i.d)}"></label><label class="inl">Clearance <input type="number" id="iC" step="0.5" min="0" max="10" value="${r2(clr(i))}" ${i.clr==null?'title="Using the default clearance"':""}></label></div>
+  <div class="row"><button id="iRot">Rotate 90°</button><button id="iFind">Find a spot</button><button id="iDup">Duplicate</button><button id="iLock">${i.lock?"Unlock":"Lock"}</button><button id="iDel" class="danger">Delete</button></div>
+  <p class="muted">${fi(i.w)} × ${fi(i.d)}${i.over?"":`. Clear space: left ${f(g.l)}, right ${f(g.r)}, ${s.flip?"below":"above"} ${f(g.t)}, ${s.flip?"above":"below"} ${f(g.b)}`}. ${i.clr==null&&!i.over?"Uses the default clearance. ":""}${i.low?"Low-confidence scan item: check its real size. ":""}${i.over?"Wall-mounted or on a counter; doesn't block floor space. ":""}${i.lock?"Locked so it can't be dragged by accident.":""}</p>`;
+  $("iName").onchange=e=>{push();i.name=e.target.value.trim()||i.name;render();};
+  $("iW").onchange=e=>{const v=+e.target.value;if(v>0){push();i.w=v;render();}};
+  $("iD").onchange=e=>{const v=+e.target.value;if(v>0){push();i.d=v;render();}};
+  $("iC").onchange=e=>{const v=+e.target.value;if(v>=0){push();i.clr=v;render();}};
+  $("iRot").onclick=()=>rot(i);
+  $("iFind").onclick=()=>{push();const p=findSpot(i.w,i.d,i.id);i.x=p.x;i.y=p.y;render();$("loadMsg").textContent=p.moved?`No open spot fits ${i.name}: it's placed where only movable items are in the way.`:"";};
+  $("iDup").onclick=()=>{push();const n=cp(i);n.id="n"+(++s.seq);n.lock=0;n.low=0;n.over=0;const p=findSpot(n.w,n.d,null);n.x=p.x;n.y=p.y;s.items.push(n);sel=n.id;render();};
+  $("iLock").onclick=()=>{push();i.lock=i.lock?0:1;render();};
+  $("iDel").onclick=()=>del();
+}
+function rot(i){push();const cx=i.x+i.w/2,cy=i.y+i.d/2;[i.w,i.d]=[i.d,i.w];i.x=snap(cx-i.w/2);i.y=snap(cy-i.d/2);render();}
+function del(){if(!sel)return;push();S().items=S().items.filter(x=>x.id!==sel);sel=null;render();}
+function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:S().flip?G.BH-q.y:q.y};}
+let drag=null;
+svg.addEventListener("pointerdown",e=>{
+  const rh=e.target.closest("[data-rot]");if(rh){const ri=S().items.find(x=>x.id===rh.dataset.rot);if(ri)rot(ri);e.preventDefault();return;}
+  const g=e.target.closest("[data-id]");if(!g){sel=null;render();return;}
+  const o=S().items.find(x=>x.id===g.dataset.id);if(!o)return;sel=o.id;
+  if(o.lock){render();return;}
+  const p=pt(e);drag={o,dx:p.x-o.x,dy:p.y-o.y,pushed:false,id:e.pointerId};svg.setPointerCapture(e.pointerId);e.preventDefault();render();
+});
+svg.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.id)return;const p=pt(e),nx=snap(p.x-drag.dx),ny=snap(p.y-drag.dy);
+  if(nx===drag.o.x&&ny===drag.o.y)return;if(!drag.pushed){push();drag.pushed=true;}
+  drag.o.x=Math.max(-2,Math.min(G.BW,nx));drag.o.y=Math.max(-2,Math.min(G.BH,ny));render();
+});
+const end=e=>{if(drag&&e.pointerId===drag.id){drag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}}};
+svg.addEventListener("pointerup",end);svg.addEventListener("pointercancel",end);
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,select,textarea"))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo();return;}
+  if(!sel)return;const s=S(),o=s.items.find(x=>x.id===sel);if(!o)return;
+  const st=e.shiftKey?1:0.25,up=s.flip?st:-st,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,up],ArrowDown:[0,-up]}[e.key];
+  if(mv&&!o.lock){e.preventDefault();push();o.x=r2(o.x+mv[0]);o.y=r2(o.y+mv[1]);render();}
+  else if(e.key==="r"||e.key==="R"){e.preventDefault();rot(o);}
+  else if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();del();}
+  else if(e.key==="Escape"){sel=null;render();}
+});
+function undo(){if(!hist.length)return;ST.rooms[ST.cur]=JSON.parse(hist.pop());render();}
+$("undo").onclick=undo;
+$("preset").onchange=e=>{push();const f=S().flip;ST.rooms[ST.cur]=preset(ST.cur,e.target.value);S().flip=f;sel=null;render();};
+$("flip").onclick=()=>{S().flip=S().flip?0:1;render();};
+$("walk").onchange=e=>{push();S().walkGap=Math.max(0,+e.target.value||0);render();};
+$("showWalk").onchange=e=>{S().showWalk=e.target.checked;render();};
+$("add").innerHTML=`<option value="">+ Add item…</option>`+LIB.map(([g,a])=>`<optgroup label="${esc(g)}">${a.map(e=>`<option value="${e[0]}">${esc(e[1])} · ${fi(e[2])} × ${fi(e[3])}</option>`).join("")}</optgroup>`).join("");
+$("add").onchange=e=>{
+  const L=LIBK[e.target.value];e.target.value="";if(!L)return;const s=S();push();
+  const c=s.items.filter(i=>i.name.startsWith(L.name)).length+1,p=findSpot(L.w,L.d,null);
+  const n={id:"n"+(++s.seq),name:c>1?`${L.name} ${c}`:L.name,kind:L.kind,x:p.x,y:p.y,w:L.w,d:L.d,lock:0,low:0,over:0};if(L.clr!=null)n.clr=L.clr;
+  s.items.push(n);sel=n.id;render();$("loadMsg").textContent=p.moved?`No open spot fits the ${L.name.toLowerCase()}: it's placed where only movable items are in the way.`:"";
+};
+$("issues").addEventListener("click",e=>{const li=e.target.closest("li[data-id]");if(li){sel=li.dataset.id;render();}});
+
+function roomOptions(){
+  const el=$("room"),opt=(id,d)=>`<option value="${esc(id)}">${esc(d.name)}</option>`,loaded=Object.entries(dbRooms).concat(Object.entries(ST.local||{}));
+  el.innerHTML=Object.entries(BUILTIN).map(([id,d])=>opt(id,d)).join("")+(loaded.length?`<optgroup label="Loaded scans">${loaded.map(([id,d])=>opt(id,d)).join("")}</optgroup>`:"");
+  el.value=ST.cur;
+}
+let armedRoom=false;
+function enterRoom(id){
+  if(!roomDef(id))id="lab";ST.cur=id;const def=roomDef(id);G=geom(def);hist=[];sel=null;
+  if(!ST.rooms[id]||!ST.rooms[id].items)ST.rooms[id]=preset(id,"scan");
+  $("preset").innerHTML=`<option value="scan">Start: as scanned</option>`+(def.sugg?`<option value="sugg">Start: ${esc(def.sugg.label)}</option>`:"")+`<option value="empty">Start: built-ins only</option>`;
+  roomOptions();
+  $("facts").textContent=`${Math.round(def.area)} ft² · ceiling ${fi(def.ceil)}`;
+  $("rmRoom").hidden=!!BUILTIN[id];$("rmRoom").textContent="Remove room";armedRoom=false;
+  $("note").textContent=`${def.note?def.note+" ":""}Furniture is simplified to boxes from the scan; items marked “check” were low confidence. Library sizes and clearances are typical starting points: edit them to match your equipment and your shop's safety rules.`;
+  render();drawSaved();
+}
+$("room").onchange=e=>{$("loadMsg").textContent="";enterRoom(e.target.value);};
+$("rmRoom").onclick=async()=>{
+  if(!armedRoom){armedRoom=true;$("rmRoom").textContent="Confirm remove";return;}
+  const id=ST.cur;armedRoom=false;
+  if(id.startsWith("db:")&&db){try{await db.collection("rooms").doc(id.slice(3)).delete();}catch(e){$("loadMsg").textContent="Couldn't remove it ("+(e&&e.code||"error")+").";return;}delete dbRooms[id];}
+  else if(ST.local)delete ST.local[id];
+  delete ST.rooms[id];enterRoom("lab");
+};
+$("file").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;const msg=$("loadMsg");msg.textContent="Reading "+f.name+"…";
+  try{
+    let scan,meta=null;
+    if(/\.json$/i.test(f.name)){scan=JSON.parse(await f.text());}
+    else{if(!window.JSZip)throw new Error("The zip reader didn't load. Unzip the file and load data/scan.json instead.");
+      const z=await JSZip.loadAsync(f),names=Object.keys(z.files),sj=names.find(n=>/(^|\/)scan\.json$/i.test(n)),mj=names.find(n=>/(^|\/)meta\.json$/i.test(n));
+      if(!sj)throw new Error("No scan.json found in this zip. Is it a LagarScan export?");
+      scan=JSON.parse(await z.file(sj).async("string"));if(mj)meta=JSON.parse(await z.file(mj).async("string"));}
+    const def=parseScan(scan,meta,f.name.replace(/\.(zip|json)$/i,"").replace(/^[0-9a-f]{6,}-/i,"").replace(/_/g," "));
+    if(db){try{const ref=await db.collection("rooms").add({name:def.name.slice(0,80),def,addedAt:Date.now()});const id="db:"+ref.id;dbRooms[id]=def;msg.textContent=`Loaded ${def.name}. It's saved for the team.`;enterRoom(id);return;}
+      catch(err){msg.textContent=`Loaded ${def.name} in this browser only (couldn't save it for the team: ${err&&err.code||"error"}).`;}}
+    else msg.textContent=`Loaded ${def.name} in this browser only.`;
+    ST.local=ST.local||{};const id="loc:"+Date.now().toString(36);ST.local[id]=def;enterRoom(id);
+  }catch(err){msg.textContent="Couldn't load that file: "+(err&&err.message||err);}
+};
+
+let layouts=[],armed=null;
+function drawSaved(){
+  const list=$("savedList"),mine=layouts.filter(d=>((d.data()||{}).roomId||"lab")===ST.cur);
+  if(db)$("saveMsg").textContent=mine.length?"":"No saved layouts for this room yet. Name this one and save it so the team can compare.";
+  list.innerHTML=mine.map(d=>{const v=d.data()||{},t=v.savedAt?new Date(v.savedAt).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+    return `<li data-id="${esc(d.id)}"><span><b>${esc(v.name||"Untitled")}</b><small>${esc(t)}</small></span><button data-act="load">Open</button><button data-act="del" class="danger">${armed===d.id?"Confirm":"Delete"}</button></li>`;}).join("");
+}
+const ro=new ResizeObserver(()=>{if(G)render();});ro.observe(svg);
+const want=ST.cur;let userMoved=false;$("room").addEventListener("change",()=>{userMoved=true;});
+enterRoom(ST.cur);
+
+(async()=>{
+  const msg=$("saveMsg"),btn=$("saveBtn");
+  db=window.claude?await window.claude.use("db").catch(()=>null):null;
+  if(!db){msg.textContent="Saving for the team works when this page is opened on claude.ai while signed in. Your work is still kept in this browser.";btn.disabled=true;return;}
+  const timer=setTimeout(()=>{msg.textContent="Saved layouts can't be reached yet.";},10000);
+  db.collection("rooms").onSnapshot(s=>{const next={};s.docs.forEach(d=>{const v=d.data();if(v&&v.def&&v.def.poly)next["db:"+d.id]=v.def;});dbRooms=next;
+    if(ST.cur.startsWith("db:")&&!dbRooms[ST.cur]&&!(s.metadata&&s.metadata.fromCache))enterRoom("lab");
+    else if(!userMoved&&want.startsWith("db:")&&dbRooms[want]&&ST.cur!==want){userMoved=true;enterRoom(want);}else roomOptions();},()=>{});
+  const col=db.collection("layouts");
+  col.orderBy("savedAt","desc").limit(300).onSnapshot(s=>{if(!s.metadata||!s.metadata.fromCache)clearTimeout(timer);layouts=s.docs;drawSaved();},e=>{clearTimeout(timer);msg.textContent="Saved layouts couldn't load ("+(e&&e.code||"error")+").";});
+  btn.onclick=async()=>{
+    const name=$("saveName").value.trim()||"Layout "+new Date().toLocaleDateString();btn.disabled=true;
+    try{await col.add({name:name.slice(0,60),roomId:ST.cur,roomName:roomDef(ST.cur).name,state:cp(S()),savedAt:Date.now()});$("saveName").value="";msg.textContent="Saved.";}
+    catch(e){msg.textContent=e&&e.code==="permission_denied"?"You can view layouts but not save them. Ask the owner for edit access.":"Couldn't save ("+(e&&e.code||"error")+").";}
+    btn.disabled=false;
+  };
+  $("savedList").addEventListener("click",async e=>{
+    const b=e.target.closest("button");if(!b)return;const id=b.closest("li").dataset.id,d=layouts.find(x=>x.id===id);if(!d)return;
+    if(b.dataset.act==="load"){const v=d.data();if(v&&v.state&&v.state.items){push();ST.rooms[ST.cur]=norm(cp(v.state));sel=null;render();window.scrollTo({top:0,behavior:"smooth"});}}
+    else if(armed!==id){armed=id;drawSaved();}
+    else{armed=null;try{await col.doc(id).delete();}catch(err){msg.textContent="Couldn't delete ("+(err&&err.code||"error")+").";}}
+  });
+})();
+}
+</script>
