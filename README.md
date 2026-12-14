@@ -4,10 +4,12 @@ A to-scale planner for labs, makerspaces and machine shops, built from LiDAR roo
 
 Made for A2 STEAM FTC teams 25905 and 32002.
 
+**Use it:** https://mrvanloo.github.io/TechSpacePlanner/ (GitHub Pages; work is kept in your browser) or the team's claude.ai artifact (adds shared saving for the team).
+
 ```
 npm install
-npm run build   # dist/index.html
+npm run build   # dist/index.html (artifact) + _site/index.html (GitHub Pages)
 npm test        # build + smoke test
 ```
 
-Open `dist/index.html` in a browser to use it locally. Team saving needs the claude.ai artifact; offline, work is kept in the browser. See [HANDOFF.md](HANDOFF.md) for the data model, rules, parser notes and open items.
+Open `_site/index.html` in a browser to use it locally. Every push to `main` rebuilds and deploys GitHub Pages (`.github/workflows/pages.yml`). Team saving needs the claude.ai artifact; offline, work is kept in the browser. See [HANDOFF.md](HANDOFF.md) for the data model, rules, parser notes and open items.

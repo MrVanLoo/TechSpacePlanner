@@ -8,4 +8,5 @@ Single-page room planner published as a claude.ai artifact. Read HANDOFF.md firs
 - The page must stay one file that works in the artifact sandbox. Scripts only from approved CDNs with exact versions (currently jszip 3.10.1 from cdnjs). No alert/confirm. Works at 400 px and in dark mode. Shared data only through `window.claude.use("db")`, with a localStorage fallback.
 - Keep the `db` shapes (`rooms`, `layouts`) and the `localStorage` key `room-planner-v2` backward compatible. Add to `norm()` when changing the state shape.
 - Never commit `scans-private/` or any LagarScan export: they contain GPS coordinates.
-- To publish: the Artifact tool, `dist/index.html`, `url: https://claude.ai/artifact/FKMBed1NK5bwAo1ziKEGfr` (read it first). Omit `capabilities`.
+- GitHub Pages deploys `_site/index.html` (built, git-ignored) on every push to `main`. It has no `window.claude`, so it runs on the localStorage fallback.
+- To publish the artifact: the Artifact tool, `dist/index.html`, `url: https://claude.ai/artifact/FKMBed1NK5bwAo1ziKEGfr` (read it first). Omit `capabilities`.

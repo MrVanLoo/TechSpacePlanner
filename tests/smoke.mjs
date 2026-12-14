@@ -29,5 +29,15 @@ if (existsSync(zip)) {
 for (const w of [1200, 400]) { await page.setViewportSize({width: w, height: 900}); await page.waitForTimeout(100);
   if (await page.evaluate(() => document.documentElement.scrollWidth) > w) fail(`Horizontal scroll at ${w}px`); }
 if (errors.length) fail("Page errors: " + errors.join(" | "));
+// Standalone GitHub Pages copy: a real document in standards mode, no claude.ai runtime.
+errors.length = 0;
+await page.setViewportSize({width: 1200, height: 900});
+await page.goto("file://" + root + "_site/index.html"); await page.waitForTimeout(500);
+if (await page.evaluate(() => document.compatMode) !== "CSS1Compat") fail("_site page should render in standards mode");
+if (await page.title() !== "Tech space planner") fail("_site page title");
+await page.selectOption("#preset", "sugg"); await page.waitForTimeout(150);
+if (await issues() !== 0) fail("_site: lab preset should have 0 conflicts");
+if (!(await page.$eval("#saveBtn", e => e.disabled))) fail("_site: team save should be off outside claude.ai");
+if (errors.length) fail("_site page errors: " + errors.join(" | "));
 await browser.close();
 if (!process.exitCode) console.log("smoke test passed");
