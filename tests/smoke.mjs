@@ -35,6 +35,7 @@ await page.setViewportSize({width: 1200, height: 900});
 await page.goto("file://" + root + "_site/index.html"); await page.waitForTimeout(500);
 if (await page.evaluate(() => document.compatMode) !== "CSS1Compat") fail("_site page should render in standards mode");
 if (await page.title() !== "Tech space planner") fail("_site page title");
+if (await page.evaluate(() => getComputedStyle(document.body).backgroundColor) !== "rgb(15, 20, 22)") fail("_site should default to dark");
 await page.selectOption("#preset", "sugg"); await page.waitForTimeout(150);
 if (await issues() !== 0) fail("_site: lab preset should have 0 conflicts");
 if (!(await page.$eval("#saveBtn", e => e.disabled))) fail("_site: team save should be off outside claude.ai");

@@ -16,9 +16,10 @@ const desc = "A to-scale planner for labs, makerspaces and machine shops, built 
   + "Drag benches, machines, storage and practice areas into a room; every item has a clearance zone, "
   + "and the page flags overlaps, tight gaps and blocked doors.";
 const site = `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="${desc}">
 </head>
