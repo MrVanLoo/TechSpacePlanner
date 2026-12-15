@@ -22,6 +22,9 @@ const site = `<!doctype html>
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="${desc}">
+<script>
+${read("src/site-theme.js").trim()}
+</script>
 </head>
 <body>
 ${html}

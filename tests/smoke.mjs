@@ -36,8 +36,18 @@ await page.goto("file://" + root + "_site/index.html"); await page.waitForTimeou
 if (await page.evaluate(() => document.compatMode) !== "CSS1Compat") fail("_site page should render in standards mode");
 if (await page.title() !== "Tech space planner") fail("_site page title");
 if (await page.evaluate(() => getComputedStyle(document.body).backgroundColor) !== "rgb(15, 20, 22)") fail("_site should default to dark");
+await page.click("#themeBtn"); await page.waitForTimeout(100);
+if (await page.evaluate(() => getComputedStyle(document.body).backgroundColor) !== "rgb(255, 255, 255)") fail("_site toggle should switch to light");
+await page.reload(); await page.waitForTimeout(500);
+if (await page.$eval("html", e => e.dataset.theme) !== "light") fail("_site should remember the light choice");
+await page.click("#themeBtn"); await page.waitForTimeout(100);
+if (await page.$eval("html", e => e.dataset.theme) !== "dark") fail("_site toggle should switch back to dark");
+await page.setViewportSize({width: 400, height: 900}); await page.waitForTimeout(100);
+if (await page.evaluate(() => document.documentElement.scrollWidth) > 400) fail("_site: horizontal scroll at 400px");
+await page.setViewportSize({width: 1200, height: 900});
 await page.selectOption("#preset", "sugg"); await page.waitForTimeout(150);
 if (await issues() !== 0) fail("_site: lab preset should have 0 conflicts");
+if (await page.$("#themeBtn") === null) fail("_site should have a theme button");
 if (!(await page.$eval("#saveBtn", e => e.disabled))) fail("_site: team save should be off outside claude.ai");
 if (errors.length) fail("_site page errors: " + errors.join(" | "));
 await browser.close();
