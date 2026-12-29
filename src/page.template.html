@@ -20,6 +20,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align
 h1{font:400 clamp(30px,4vw,46px)/1.05 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0}
 .roomrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .roomrow select{font-size:16px;font-weight:600;padding:7px 10px;border-radius:7px;border:1px solid var(--ink);background:var(--bg);max-width:100%}
+.loadgrp{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .facts{color:var(--mute);font-size:14px}
 .figs{display:flex;gap:28px;flex-wrap:wrap}
 .fig{display:flex;flex-direction:column}
@@ -72,9 +73,10 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
     <h1>Tech space planner</h1>
     <div class="roomrow">
       <select id="room" aria-label="Room"></select>
-      <label class="filebtn" title="Load a LagarScan .zip or scan.json">Load a scan…<input type="file" id="file" accept=".zip,.json,application/zip,application/json"></label>
-      <button id="rmRoom" class="danger" hidden>Remove room</button>
       <span class="facts" id="facts"></span>
+      <button id="rmRoom" class="danger" hidden>Remove room</button>
+      <span class="loadgrp"><label class="filebtn">Load a scan…<input type="file" id="file" aria-describedby="fileHint" accept=".zip,.json,application/zip,application/json"></label>
+      <span class="muted" id="fileHint">LagarScan app export: .zip or scan.json</span></span>
     </div>
     <div id="loadMsg" class="muted" aria-live="polite"></div>
   </div>
