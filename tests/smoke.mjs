@@ -74,8 +74,24 @@ if (await page.$$eval(".tags span", e => e.filter(x => x.style.visibility === "v
 const tag = page.locator(".tags span", {hasText: "Table 4"}), tb = await tag.boundingBox();
 await page.mouse.click(tb.x + tb.width / 2, tb.y + tb.height + 6); await page.waitForTimeout(150);
 if (await page.$eval("#iName", e => e.value).catch(() => "") !== "Table 4") fail("Clicking an item in 3D should select it");
+// Dragging in 3D: moves the item the way the pointer goes, is one undo step, and only turns the view for locked items or empty floor.
+const t4 = () => page.evaluate(() => { const {x, y, lock} = JSON.parse(localStorage.getItem("room-planner-v2")).rooms[document.querySelector("#room").value].items.find(i => i.name === document.querySelector("#iName").value); return {x, y, lock}; });
+const grab = async (name, dx, dy) => { const b = await page.locator(".tags span", {hasText: name}).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height + 6;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, {steps: 5}); await page.mouse.up(); await page.waitForTimeout(100); };
+const p0 = await t4(); await grab("Table 4", 3, 0);
+if (JSON.stringify(await t4()) !== JSON.stringify(p0)) fail("A small wobble while clicking in 3D should not move the item");
+await grab("Table 4", 60, 40); const p1 = await t4();
+if (!(p1.x > p0.x + 0.5 && p1.y > p0.y + 0.5)) fail(`3D drag in the shop went the wrong way: ${JSON.stringify([p0, p1])}`);
+await page.click("#undo"); await page.waitForTimeout(100);
+if (JSON.stringify(await t4()) !== JSON.stringify(p0)) fail("One undo should put back an item dragged in 3D");
+await page.click("#iLock"); await grab("Table 4", 40, 0);
+if ((await t4()).x !== p0.x) fail("A locked item should not move in 3D");
+await page.click("#iLock"); await page.click("#fit3"); await page.waitForTimeout(100);
 await page.fill("#iH", "3.25"); await page.press("#iH", "Tab");
-await page.selectOption("#room", "lab"); await page.waitForTimeout(150); await page.selectOption("#room", "shop"); await page.waitForTimeout(150);
+await page.selectOption("#room", "lab"); await page.waitForTimeout(150);
+await page.selectOption("#add", "mill"); await page.waitForTimeout(150); const m0 = await t4(); await grab("Vertical mill", 0, -50); const m1 = await t4();
+if (!(m1.y > m0.y + 0.5)) fail("3D drag in the lab is mirrored: dragging away from the viewer should raise y");
+await page.click("#undo"); await page.click("#undo"); await page.selectOption("#room", "shop"); await page.waitForTimeout(150);
 await page.setViewportSize({width: 400, height: 900}); await page.waitForTimeout(150);
 if (await page.evaluate(() => document.documentElement.scrollWidth) > 400) fail("3D: horizontal scroll at 400px");
 await page.setViewportSize({width: 1200, height: 900}); await page.click("#v2"); await page.waitForTimeout(100);

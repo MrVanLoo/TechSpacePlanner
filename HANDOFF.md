@@ -22,7 +22,7 @@ It started as "where does a full FTC field fit in the STEAM Lab" and was general
 | `src/page.template.html` | The page: markup, CSS and the main script. Has two markers that the build fills in. |
 | `src/parser.cjs` | `parseScan(scan, meta, fallbackName)`: turns a LagarScan `scan.json` (+ `meta.json`) into a room definition. Used by the page *and* by the Node tool, so built-in rooms match browser-loaded rooms. |
 | `src/walls.cjs` | `wallRuns(def)`: the outline cut into wall, door and window stretches, for the DXF and 3D. |
-| `src/view3d.js` | `makeView3d(...)`: the 3D view (three.js), redrawn from the same state by `render()`. |
+| `src/view3d.js` | `makeView3d(...)`: the 3D view (three.js), redrawn from the same state by `render()`. Handles its own pointer input and reports picks and drags through `act`. |
 | `src/dxf.cjs` | `layoutToDxf(def, state, zones, opts)`: the current layout as an R12 DXF in inches. GitHub Pages only (the claude.ai frame blocks downloads). |
 | `data/pioneer-machine-shop.json` | Room definition for the machine shop, produced by `parseScan`. |
 | `tools/build.mjs` | Inlines `src/parser.cjs` at `/*PARSER*/` and the shop JSON at `/*SHOP_JSON*/` → `dist/index.html`. |

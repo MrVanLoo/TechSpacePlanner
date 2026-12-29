@@ -1,7 +1,8 @@
-// makeView3d(T, Orbit, host, onPick): a 3D view of the current layout, drawn from the same data as the plan.
+// makeView3d(T, Orbit, host, act): a 3D view of the current layout, drawn from the same data as the plan.
 // T = three.js, Orbit = its OrbitControls. update(d) redraws everything; d is built by data3d() in the page.
+// act: pick(id or null), start(id) when a drag begins, move(id, x, y) in room feet, cancel() to put the item back.
 // Axes: x = room x, y = up, z = toward the viewer. Like the DXF, it shows the room as it really is, never mirrored.
-function makeView3d(T,Orbit,host,onPick){
+function makeView3d(T,Orbit,host,act){
   const gl=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,0.5,600),cv=gl.domElement;
   gl.setPixelRatio(Math.min(2,devicePixelRatio||1));cv.setAttribute("aria-label","3D view of the selected room");cv.style.display="block";
   const tags=document.createElement("div");tags.className="tags";host.append(cv,tags);
@@ -41,7 +42,7 @@ function makeView3d(T,Orbit,host,onPick){
     for(const i of d.items){const area=i.area,h=area?0.08:i.h,z0=Math.min(Z(i.y),Z(i.y+i.d)),y0=i.over?i.z:0;
       const fill=col(area?"--mat":i.lock?"--lock3d":i.mach?"--mach3d":"--item3d"),mark=i.sel?"--teal":i.bad?"--warn":null;if(mark)fill.lerp(col(mark),i.sel?0.55:0.4);
       const box=(w,t,dd,x,y,z,o)=>{const g=new T.BoxGeometry(w,t,dd),m=new T.Mesh(g,new T.MeshLambertMaterial({color:fill,transparent:o<1,opacity:o,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));m.position.set(x+w/2,y+t/2,z+dd/2);m.userData.id=i.id;
-        const e=new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:col(mark||(i.mach?"--machS":"--itemS"))}));e.position.copy(m.position);e.raycast=()=>{};G.add(m,e);};
+        const e=new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:col(i.bad?"--warn":mark||(i.mach?"--machS":"--itemS"))}));e.position.copy(m.position);e.raycast=()=>{};G.add(m,e);};
       box(i.w,h,i.d,i.x,y0,z0,i.kind==="field"||!area?1:0.5);
       if(i.kind==="field"){const t=0.12;box(i.w,i.h,t,i.x,0,z0,0.35);box(i.w,i.h,t,i.x,0,z0+i.d-t,0.35);box(t,i.h,i.d,i.x,0,z0,0.35);box(t,i.h,i.d,i.x+i.w-t,0,z0,0.35);}
       const el=document.createElement("span");el.textContent=i.name;if(i.sel)el.className="on";tags.append(el);labels.push({el,sel:i.sel,p:new T.Vector3(i.x+i.w/2,y0+h+0.15,z0+i.d/2),w:0,h:0});}
@@ -59,10 +60,31 @@ function makeView3d(T,Orbit,host,onPick){
       for(const x of [0,BW])for(const y of [0,top])for(const z of [0,BH]){v.set(x,y,z).project(cam);if(v.z>1||Math.abs(v.x)>0.95||Math.abs(v.y)>0.93)ok=false;}if(ok)break;}
     ctl.update();draw();}
   function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();draw();}
-  let down=null;
-  cv.addEventListener("pointerdown",e=>{down=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null;});
-  cv.addEventListener("pointerup",e=>{if(!down||!e.isPrimary||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;down=null;const b=cv.getBoundingClientRect(),ray=new T.Raycaster();
-    ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);const hit=ray.intersectObjects(group.children).find(h=>h.object.userData.id||!h.object.material.transparent);onPick(hit&&hit.object.userData.id||null);});
+  // Pointer: a press that doesn't travel selects; dragging an item slides it along the floor; dragging anything else turns the view.
+  // On a touch screen only the selected item drags, so a finger landing on a crowded floor can still turn the view.
+  const ray=new T.Raycaster(),level=new T.Plane(new T.Vector3(0,1,0)),at=new T.Vector3();let down=null,held=null;
+  const aim=e=>{const b=cv.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);};
+  const hitAt=e=>{if(!group)return null;aim(e);return ray.intersectObjects(group.children).find(h=>h.object.userData.id||!h.object.material.transparent)||null;};
+  const itemAt=h=>h&&h.object.userData.id&&data.items.find(i=>i.id===h.object.userData.id)||null;
+  const release=()=>{held=null;ctl.enableRotate=true;cv.style.cursor="";};
+  // Capture phase, so this decides before OrbitControls sees the press. Only turning is switched off: a second finger still zooms.
+  host.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary){if(held){const h=held;release();if(h.on)act.cancel();}down=null;return;}
+    release();down=e.button===0?[e.clientX,e.clientY]:null;if(!down||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const h=hitAt(e),i=itemAt(h);if(!i||i.lock||e.pointerType==="touch"&&!i.sel)return;
+    held={id:i.id,p:h.point.clone(),x:i.x,y:i.y,pid:e.pointerId,on:false};ctl.enableRotate=false;cv.style.cursor="grabbing";
+  },true);
+  cv.addEventListener("pointermove",e=>{
+    if(!held){if(e.pointerType==="mouse"&&!e.buttons){const i=itemAt(hitAt(e));cv.style.cursor=i?i.lock?"pointer":"grab":"";}return;}
+    if(e.pointerId!==held.pid)return;
+    if(!held.on){if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<=5)return;held.on=true;act.start(held.id);}
+    // Follow the pointer at the height where the item was grabbed.
+    level.constant=-held.p.y;aim(e);if(!ray.ray.intersectPlane(level,at))return;
+    act.move(held.id,held.x+at.x-held.p.x,held.y+(at.z-held.p.z)*(data.def.flip?-1:1));
+  });
+  cv.addEventListener("pointerup",e=>{if(!e.isPrimary)return;const h=held,d=down;release();down=null;
+    if(h&&h.on||!d||Math.hypot(e.clientX-d[0],e.clientY-d[1])>5)return;const i=itemAt(hitAt(e));act.pick(i?i.id:null);});
+  cv.addEventListener("pointercancel",e=>{if(held&&e.pointerId===held.pid)release();down=null;});
   ctl.addEventListener("change",draw);new ResizeObserver(size).observe(host);
   return {fit,update(d){data=d;if(group)drop(group);group=build(d);scene.add(group);if(room!==d.room){room=d.room;size();fit();}else draw();}};
 }

@@ -341,16 +341,19 @@ function draw3d(A){const s=S(),def=roomDef(ST.cur);
   view3.update({room:ST.cur,def,BW:G.BW,BH:G.BH,zones:G.zones,runs:wallRuns(def),inside:(x,y)=>pip(x,y,G.poly),showWalk:s.showWalk!==false,
     items:s.items.map(i=>({id:i.id,name:i.name,kind:i.kind,x:i.x,y:i.y,w:i.w,d:i.d,h:hgt(i),z:offFloor(i),over:i.over,lock:i.lock,c:clr(i),mach:isMach(i.kind),area:isArea(i.kind),bad:A.bad.has(i.id),sel:i.id===sel}))});}
 function setView(on){in3d=on;$("plan").toggleAttribute("hidden",on);$("stage").hidden=!on;$("flip").hidden=on;$("fit3").hidden=!on;$("v2").setAttribute("aria-pressed",!on);$("v3").setAttribute("aria-pressed",on);
-  $("viewMsg").textContent=on?(matchMedia("(pointer:coarse)").matches?"Drag to turn, pinch to zoom, two fingers to slide. Tap an item to select it.":"Drag to turn, scroll to zoom, right-drag to slide. Click an item to select it."):"";render();}
+  $("viewMsg").textContent=on?(matchMedia("(pointer:coarse)").matches?"Drag to turn, pinch to zoom, two fingers to slide. Tap an item to select it, then drag it to move it.":"Drag an item to move it. Drag anywhere else to turn, scroll to zoom, right-drag to slide."):"";render();}
 $("v2").onclick=()=>{loading3=false;setView(false);};
 $("v3").onclick=async()=>{if(in3d||loading3)return;loading3=true;$("viewMsg").textContent="Loading the 3D view…";
-  try{if(!view3){const [T,O]=await Promise.all([import("three"),import("three-orbit")]);if(!view3)view3=makeView3d(T,O.OrbitControls,$("stage"),id=>{sel=id;render();});}
+  try{if(!view3){const [T,O]=await Promise.all([import("three"),import("three-orbit")]);if(!view3)view3=makeView3d(T,O.OrbitControls,$("stage"),{pick:id=>{sel=id;render();},start:id=>{sel=id;push();render();},
+      move:(id,x,y)=>{const o=S().items.find(i=>i.id===id);if(o&&moveTo(o,snap(x),snap(y)))render();},cancel:undo});}
     if(loading3)setView(true);}
   catch(e){console.error(e);setView(false);$("viewMsg").textContent="The 3D view couldn't start. Check your internet connection, or try another browser.";}
   loading3=false;};
 $("fit3").onclick=()=>view3.fit();
 const retheme=()=>{if(in3d)render();};new MutationObserver(retheme).observe(document.documentElement,{attributeFilter:["data-theme"]});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",retheme);
 let drag=null;
+// Put an item at x, y, never far outside the room. False if it was already there.
+function moveTo(o,x,y){x=Math.max(-2,Math.min(G.BW,x));y=Math.max(-2,Math.min(G.BH,y));if(x===o.x&&y===o.y)return false;o.x=x;o.y=y;return true;}
 svg.addEventListener("pointerdown",e=>{
   const rh=e.target.closest("[data-rot]");if(rh){const ri=S().items.find(x=>x.id===rh.dataset.rot);if(ri)rot(ri);e.preventDefault();return;}
   const g=e.target.closest("[data-id]");if(!g){sel=null;render();return;}
@@ -361,7 +364,7 @@ svg.addEventListener("pointerdown",e=>{
 svg.addEventListener("pointermove",e=>{
   if(!drag||e.pointerId!==drag.id)return;const p=pt(e),nx=snap(p.x-drag.dx),ny=snap(p.y-drag.dy);
   if(nx===drag.o.x&&ny===drag.o.y)return;if(!drag.pushed){push();drag.pushed=true;}
-  drag.o.x=Math.max(-2,Math.min(G.BW,nx));drag.o.y=Math.max(-2,Math.min(G.BH,ny));render();
+  if(moveTo(drag.o,nx,ny))render();
 });
 const end=e=>{if(drag&&e.pointerId===drag.id){drag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}}};
 svg.addEventListener("pointerup",end);svg.addEventListener("pointercancel",end);
