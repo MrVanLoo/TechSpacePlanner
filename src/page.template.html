@@ -92,6 +92,7 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
   <select id="preset" aria-label="Start from"></select>
   <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
   <button id="flip" title="Mirror the plan top to bottom">Flip view</button>
+  <button id="dxf" title="Download this layout as a full-size CAD drawing, in inches" hidden>Export DXF</button>
   <span class="sep"></span>
   <label class="inl">Default clearance <input type="number" id="walk" min="0" max="8" step="0.5"> ft</label>
   <label class="inl"><input type="checkbox" id="showWalk" checked> Show clearances</label>
@@ -125,6 +126,7 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
 <script>
 {
 /*PARSER*/
+/*DXF*/
 const SNAP=0.25;
 const LIB=[
  ["Work surfaces",[["table","Table",6,2.5],["bench","Workbench",6,3],["standbench","Standing bench",5,2.5],["elecbench","Electronics bench",5,2.5],["assembly","Assembly table",8,4]]],
@@ -343,6 +345,15 @@ function undo(){if(!hist.length)return;ST.rooms[ST.cur]=JSON.parse(hist.pop());r
 $("undo").onclick=undo;
 $("preset").onchange=e=>{push();const f=S().flip;ST.rooms[ST.cur]=preset(ST.cur,e.target.value);S().flip=f;sel=null;render();};
 $("flip").onclick=()=>{S().flip=S().flip?0:1;render();};
+// Export. Ordinary web pages only: the claude.ai frame blocks downloads, so the button stays hidden there.
+$("dxf").hidden=!!window.claude;
+$("dxf").onclick=()=>{
+  const s=S(),def=roomDef(ST.cur),lay=s.preset==="sugg"&&def.sugg?" "+def.sugg.label:"";
+  const name=((def.name+lay).replace(/[^\w .-]+/g," ").replace(/\s+/g," ").trim().slice(0,80)||"Layout")+" (inches).dxf";
+  const u=URL.createObjectURL(new Blob([layoutToDxf(def,s,G.zones,{isMach,isArea})],{type:"image/vnd.dxf"})),a=document.createElement("a");
+  a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);
+  $("loadMsg").textContent=`Exported ${name}. If your CAD program asks for units, choose inches.`+(!!s.flip!==!!def.flip?" Your view is flipped; the drawing shows the room as it really is.":"");
+};
 $("walk").onchange=e=>{push();S().walkGap=Math.max(0,+e.target.value||0);render();};
 $("showWalk").onchange=e=>{S().showWalk=e.target.checked;render();};
 $("add").innerHTML=`<option value="">+ Add item…</option>`+LIB.map(([g,a])=>`<optgroup label="${esc(g)}">${a.map(e=>`<option value="${e[0]}">${esc(e[1])} · ${fi(e[2])} × ${fi(e[3])}</option>`).join("")}</optgroup>`).join("");

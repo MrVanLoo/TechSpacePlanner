@@ -49,6 +49,23 @@ await page.selectOption("#preset", "sugg"); await page.waitForTimeout(150);
 if (await issues() !== 0) fail("_site: lab preset should have 0 conflicts");
 if (await page.$("#themeBtn") === null) fail("_site should have a theme button");
 if (!(await page.$eval("#saveBtn", e => e.disabled))) fail("_site: team save should be off outside claude.ai");
+// DXF export: downloads, has the right size, and is not mirrored (checked by where the door sits in the drawing).
+const dxf = async () => { const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dxf")]);
+  const L = readFileSync(await d.path(), "utf8").split("\r\n"), E = []; let c;
+  for (let i = 0; i + 1 < L.length; i += 2) { if (L[i] === "0") E.push(c = {t: L[i + 1]}); else if (c) c[L[i]] = L[i + 1]; }
+  const out = E.filter(e => e.t === "LINE" && (e[8] === "WALLS" || e[8] === "WINDOWS")), xs = out.flatMap(e => [+e[10], +e[11]]), ys = out.flatMap(e => [+e[20], +e[21]]);
+  return {name: d.suggestedFilename(), E, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), door: E.find(e => e.t === "LINE" && e[8] === "DOORS")}; };
+let D = await dxf();
+if (D.name !== "A2 STEAM Lab FTC field layout (inches).dxf") fail("DXF name: " + D.name);
+if (Math.abs(D.w - 40.94 * 12) > 0.1 || Math.abs(D.h - 27.88 * 12) > 0.1) fail(`Lab DXF size ${D.w} x ${D.h} in`);
+if (Math.abs(+D.door[20]) > 0.1) fail("Lab DXF is mirrored: its door should be on the bottom wall");
+if (!D.E.some(e => e.t === "TEXT" && e[1] === "FTC field")) fail("DXF should label the FTC field");
+const same = JSON.stringify(D.E); await page.click("#flip"); D = await dxf();
+if (JSON.stringify(D.E) !== same) fail("Flip view should not change the DXF");
+await page.click("#flip"); await page.selectOption("#room", "shop"); await page.waitForTimeout(150); D = await dxf();
+await page.selectOption("#add", "lathe"); await page.fill("#iName", "Façade – 12″"); await page.press("#iName", "Tab");
+if (!(await dxf()).E.some(e => e.t === "TEXT" && e[1] === 'Facade - 12"')) fail("DXF labels should use plain characters");
+if (!D.E.some(e => e.t === "LINE" && e[8] === "DOORS" && [20, 21].every(k => Math.abs(+e[k] - 17.63 * 12) < 0.1))) fail("Shop DXF is mirrored: its tall door should be on the top wall");
 if (errors.length) fail("_site page errors: " + errors.join(" | "));
 await browser.close();
 if (!process.exitCode) console.log("smoke test passed");
