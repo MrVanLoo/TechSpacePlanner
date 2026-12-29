@@ -2,6 +2,8 @@
 
 A to-scale planner for labs, makerspaces and machine shops, built from LiDAR room scans (LagarScan exports). Drag benches, machines, storage and practice areas such as an FTC field into a room. Every item has a clearance zone, and the page flags overlaps, tight gaps and blocked doors as you work. Teams save rooms and named layouts to a shared database when the page runs as a claude.ai artifact.
 
+**Plan / 3D** switches between the floor plan and a 3D view of the same layout. Move items in the plan; turn, zoom and select in 3D.
+
 **Export DXF** downloads the current layout as a full-size CAD drawing in inches. Walls, doors, windows, furniture, machines, clearances and labels are on separate layers.
 
 Made for A2 STEAM FTC teams 25905 and 32002.

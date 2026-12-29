@@ -21,6 +21,8 @@ It started as "where does a full FTC field fit in the STEAM Lab" and was general
 |---|---|
 | `src/page.template.html` | The page: markup, CSS and the main script. Has two markers that the build fills in. |
 | `src/parser.cjs` | `parseScan(scan, meta, fallbackName)`: turns a LagarScan `scan.json` (+ `meta.json`) into a room definition. Used by the page *and* by the Node tool, so built-in rooms match browser-loaded rooms. |
+| `src/walls.cjs` | `wallRuns(def)`: the outline cut into wall, door and window stretches, for the DXF and 3D. |
+| `src/view3d.js` | `makeView3d(...)`: the 3D view (three.js), redrawn from the same state by `render()`. |
 | `src/dxf.cjs` | `layoutToDxf(def, state, zones, opts)`: the current layout as an R12 DXF in inches. GitHub Pages only (the claude.ai frame blocks downloads). |
 | `data/pioneer-machine-shop.json` | Room definition for the machine shop, produced by `parseScan`. |
 | `tools/build.mjs` | Inlines `src/parser.cjs` at `/*PARSER*/` and the shop JSON at `/*SHOP_JSON*/` → `dist/index.html`. |
@@ -59,6 +61,7 @@ These shaped the code; keep to them or the published page breaks:
 ```
 **Item:** `{id, name, kind, x, y, w, d, lock:0|1, low:0|1, over:0|1, clr?}`
 - `over` = wall-mounted or on a counter (bottom > 1 ft off the floor): drawn dashed, ignored by collision checks
+- `h` = height in ft, `z` = height off the floor for `over` items. Both optional: older layouts fall back to the room's own item, then to typical heights (`HT`). Doors have `h`; windows have `h` and `z` (sill).
 - `low` = low-confidence scan item, labeled "(check)"
 - `clr` = this item's clearance in ft; absent means "use the room's default clearance"
 - `kind` matches a library key (`lathe`, `mill`, `field`, …) or a scanner category (`table`, `storage`, `stairs`, …)

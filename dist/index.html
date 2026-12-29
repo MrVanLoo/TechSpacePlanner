@@ -10,7 +10,7 @@
    COLOUR white sheet, ink, steel blue-grey for machines, field-mat grey for practice areas, teal for clearances, amber for conflicts
    TYPE Libre Caslon Text title + Inter
    LAYOUT room switcher and figures across the top, toolbar, plan full width, details/issues/saved below; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#14161a,#e7eaec);--mute:light-dark(#5b636b,#9aa4ab);--rule:light-dark(#d9dee2,#2a3439);--floor:light-dark(#f6f7f8,#151c1f);--grid:light-dark(#e6e9ec,#1e272b);--panel:light-dark(#f3f5f6,#162024);--item:light-dark(#e3e8ec,#2a363c);--itemS:light-dark(#8a96a0,#6a7880);--lock:light-dark(#c9d0d6,#3a464c);--mach:light-dark(#c3d3e3,#2b4055);--machS:light-dark(#3d5a78,#8fb0d0);--teal:light-dark(#0b5d63,#5fc1c8);--mat:#5a5f66;--warn:light-dark(#c25e00,#ffa53d)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#14161a,#e7eaec);--mute:light-dark(#5b636b,#9aa4ab);--rule:light-dark(#d9dee2,#2a3439);--floor:light-dark(#f6f7f8,#151c1f);--grid:light-dark(#e6e9ec,#1e272b);--panel:light-dark(#f3f5f6,#162024);--item:light-dark(#e3e8ec,#2a363c);--itemS:light-dark(#8a96a0,#6a7880);--lock:light-dark(#c9d0d6,#3a464c);--mach:light-dark(#c3d3e3,#2b4055);--machS:light-dark(#3d5a78,#8fb0d0);--teal:light-dark(#0b5d63,#5fc1c8);--mat:#5a5f66;--wall3d:light-dark(#dfe4e8,#3a464d);--item3d:light-dark(#d3dbe2,#71828d);--lock3d:light-dark(#aab4bd,#55636c);--mach3d:light-dark(#9db8d3,#4f7aa3);--warn:light-dark(#c25e00,#ffa53d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -42,6 +42,11 @@ select.add{max-width:13em;background:var(--ink);color:var(--bg);border-color:var
 label.inl{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
 input[type=number],input[type=text]{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:16px;width:4.2em}
 input[type=text]{width:100%}
+.viewrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.seg{display:inline-flex}.seg button{border-radius:0;min-width:64px;justify-content:center}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0;border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#stage{position:relative;height:clamp(340px,64vh,720px);cursor:grab}#stage:active{cursor:grabbing}
+.tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}.tags span{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;line-height:1.3;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--bg) 78%,transparent)}.tags .on{background:var(--teal);color:var(--bg);font-weight:600}
 .planwrap{border:1px solid var(--rule);border-radius:10px;background:var(--floor);overflow:hidden}
 #plan{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #plan text{font-family:Inter,sans-serif;paint-order:stroke;stroke:var(--floor);stroke-linejoin:round;pointer-events:none}
@@ -91,14 +96,19 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
   <select id="add" class="add" aria-label="Add an item"></select>
   <select id="preset" aria-label="Start from"></select>
   <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-  <button id="flip" title="Mirror the plan top to bottom">Flip view</button>
   <button id="dxf" title="Download this layout as a full-size CAD drawing, in inches" hidden>Export DXF</button>
   <span class="sep"></span>
   <label class="inl">Default clearance <input type="number" id="walk" min="0" max="8" step="0.5"> ft</label>
   <label class="inl"><input type="checkbox" id="showWalk" checked> Show clearances</label>
 </div>
 
-<div class="planwrap"><svg id="plan" tabindex="0" aria-label="Floor plan of the selected room"></svg></div>
+<div class="viewrow">
+  <div class="seg" role="group" aria-label="View"><button id="v2" aria-pressed="true">Plan</button><button id="v3" aria-pressed="false">3D</button></div>
+  <button id="flip" title="Mirror the plan top to bottom">Flip view</button>
+  <button id="fit3" hidden>Reset view</button>
+  <span class="muted" id="viewMsg" aria-live="polite"></span>
+</div>
+<div class="planwrap"><svg id="plan" tabindex="0" aria-label="Floor plan of the selected room"></svg><div id="stage" hidden></div></div>
 <div class="legend">
   <span><i style="background:var(--item);border:1px solid var(--itemS)"></i>Movable</span>
   <span><i style="background:var(--mach);border:1px solid var(--machS)"></i>Machine</span>
@@ -123,6 +133,7 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three-orbit":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js"}}</script>
 <script>
 {
 function parseScan(scan,meta,fallbackName){
@@ -138,9 +149,10 @@ function parseScan(scan,meta,fallbackName){
   const seg=o=>{const m=M(o.transform),d=o.dimensions;return [R(m([-d[0]/2,0,0])),R(m([d[0]/2,0,0]))];};
   const box=o=>{const m=M(o.transform),d=o.dimensions,pts=[];for(const a of[-1,1])for(const b of[-1,1])pts.push(R(m([a*d[0]/2,0,b*d[2]/2])));
     const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return {x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),d:Math.max(...ys)-Math.min(...ys),h:d[1]*FT,bottom:(o.transform[13]-d[1]/2-floorY)*FT};};
-  let doors=(room.doors||[]).map(o=>({p:seg(o),w:o.dimensions[0]*FT,kind:"door"}));
-  let opens=(room.openings||[]).map(o=>({p:seg(o),w:o.dimensions[0]*FT,kind:"opening"}));
-  let wins=(room.windows||[]).map(o=>({p:seg(o)}));
+  const r2=v=>Math.round(v*100)/100,sill=o=>r2(Math.max(0,(o.transform[13]-o.dimensions[1]/2-floorY)*FT));
+  let doors=(room.doors||[]).map(o=>({p:seg(o),w:o.dimensions[0]*FT,h:r2(o.dimensions[1]*FT),kind:"door"}));
+  let opens=(room.openings||[]).map(o=>({p:seg(o),w:o.dimensions[0]*FT,h:r2(o.dimensions[1]*FT),kind:"opening"}));
+  let wins=(room.windows||[]).map(o=>({p:seg(o),h:r2(o.dimensions[1]*FT),z:sill(o)}));
   const cats={table:"Table",storage:"Storage",sofa:"Sofa",sink:"Sink",stairs:"Stairs",refrigerator:"Refrigerator",oven:"Oven",stove:"Stove",dishwasher:"Dishwasher",washerDryer:"Washer/dryer",toilet:"Toilet",bathtub:"Tub",bed:"Bed",fireplace:"Fireplace",television:"TV"};
   const fixed=new Set(["stairs","sink","refrigerator","oven","stove","dishwasher","washerDryer","toilet","bathtub","fireplace"]);
   let items=[];
@@ -151,23 +163,41 @@ function parseScan(scan,meta,fallbackName){
   const tb=b=>{const a=tp([b.x,b.y]),e=tp([b.x+b.w,b.y+b.d]);return Object.assign({},b,{x:Math.min(a[0],e[0]),y:Math.min(a[1],e[1]),w:Math.abs(e[0]-a[0]),d:Math.abs(e[1]-a[1])});};
   poly=poly.map(tp);doors.forEach(d=>d.p=d.p.map(tp));opens.forEach(d=>d.p=d.p.map(tp));wins.forEach(d=>d.p=d.p.map(tp));items=items.map(tb);
   xs=poly.map(p=>p[0]);ys=poly.map(p=>p[1]);const BW=Math.max(...xs),BH=Math.max(...ys);
-  const r2=v=>Math.round(v*100)/100,count={};
+  const count={};
   const out=items.map((b,k)=>{count[b.cat]=(count[b.cat]||0)+1;const over=b.bottom>1;
     const nearWall=Math.min(b.x,b.y,BW-(b.x+b.w),BH-(b.y+b.d))<0.75;
-    return {id:"i"+k,name:(cats[b.cat]||b.cat.replace(/^./,m=>m.toUpperCase()))+" "+count[b.cat],kind:b.cat,x:r2(b.x),y:r2(b.y),w:r2(b.w),d:r2(b.d),h:r2(b.h),low:b.low?1:0,over:over?1:0,lock:(over||fixed.has(b.cat)||(b.cat==="storage"&&nearWall))?1:0};});
+    const it={id:"i"+k,name:(cats[b.cat]||b.cat.replace(/^./,m=>m.toUpperCase()))+" "+count[b.cat],kind:b.cat,x:r2(b.x),y:r2(b.y),w:r2(b.w),d:r2(b.d),h:r2(b.h),low:b.low?1:0,over:over?1:0,lock:(over||fixed.has(b.cat)||(b.cat==="storage"&&nearWall))?1:0};if(over)it.z=r2(b.bottom);return it;});
   for(const c of Object.keys(count))if(count[c]===1)out.forEach(i=>{if(i.kind===c)i.name=i.name.replace(/ 1$/,"");});
   const ceil=Math.max(...room.walls.map(w=>w.dimensions[1]))*FT;
   let area=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];area+=a[0]*b[1]-b[0]*a[1];}
   const rp=p=>[r2(p[0]),r2(p[1])];
   return {name:(meta&&meta.name)||fallbackName||"Scanned room",poly:poly.map(rp),
-    doors:doors.concat(opens).map(d=>({p:d.p.map(rp),w:r2(d.w),kind:d.kind})),windows:wins.map(d=>({p:d.p.map(rp)})),
+    doors:doors.concat(opens).map(d=>({p:d.p.map(rp),w:r2(d.w),h:d.h,kind:d.kind})),windows:wins.map(d=>({p:d.p.map(rp),h:d.h,z:d.z})),
     items:out,ceil:r2(ceil),area:Math.round(Math.abs(area/2)*10)/10,scanned:meta&&meta.createdAt?new Date((meta.createdAt+978307200)*1000).toISOString().slice(0,10):""};
 }
 if(typeof module!=="undefined")module.exports=parseScan;
-
+// wallRuns(def): the room outline cut into stretches of wall, door and window, in room coordinates (feet).
+// Used by the DXF export and the 3D view. Each run: {layer:"WALLS"|"DOORS"|"WINDOWS", a:[x,y], b:[x,y], src}
+// (src = the door or window). Runs join end to end around the room. A door or window that isn't on any wall has loose:true.
+function wallRuns(def){
+  const cuts=def.poly.map(()=>[]),runs=[],loose=[];
+  const place=(src,layer)=>{const seg=src.p;let best=null;
+    def.poly.forEach((a,k)=>{const b=def.poly[(k+1)%def.poly.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(!L)return;
+      const at=seg.map(p=>({t:((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L,off:Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)/L}));
+      const t0=Math.max(0,Math.min(at[0].t,at[1].t)),t1=Math.min(L,Math.max(at[0].t,at[1].t)),off=Math.max(at[0].off,at[1].off);
+      if(t1-t0>0.1&&off<1&&(!best||off<best.off))best={k,t0,t1,off,layer,src};});
+    if(best)cuts[best.k].push(best);else loose.push({layer,a:seg[0],b:seg[1],src,loose:true});};
+  for(const d of def.doors)place(d,"DOORS");for(const w of def.windows)place(w,"WINDOWS");
+  def.poly.forEach((a,k)=>{const b=def.poly[(k+1)%def.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,at=t=>[a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L];let c=0;
+    const add=(layer,t0,t1,src)=>{if(t1-t0>1e-4)runs.push({layer,a:at(t0),b:at(t1),src});};
+    for(const s of cuts[k].sort((p,q)=>p.t0-q.t0)){const t0=Math.max(c,s.t0);if(s.t1<=t0)continue;add("WALLS",c,t0);add(s.layer,t0,s.t1,s.src);c=s.t1;}
+    add("WALLS",c,L);});
+  return runs.concat(loose);
+}
+if(typeof module!=="undefined")module.exports=wallRuns;
 // layoutToDxf(def, state, zones): the current layout as a DXF drawing (R12, the same version LagarScan writes).
 // Full size in inches. No line is drawn twice, so walls + doors + windows form one closed room outline.
-//   zones = geom(def).zones from the page (door swings and doorways)
+//   needs wallRuns() from walls.cjs; zones = geom(def).zones from the page (door swings and doorways)
 // Orientation: CAD's y axis points up. Scanned rooms store y pointing down; a room with def.flip (the hand-tuned
 // lab) already stores y pointing up. The view's own flip (state.flip) is ignored, so a drawing is never mirrored.
 function layoutToDxf(def,state,zones,opts){
@@ -191,19 +221,7 @@ function layoutToDxf(def,state,zones,opts){
   for(const [l,c] of LAYERS)g(0,"LAYER",2,l,70,0,62,c,6,"CONTINUOUS");
   g(0,"ENDTAB",0,"ENDSEC",0,"SECTION",2,"ENTITIES");
 
-  // Walls: walk each edge and hand the stretches covered by doors and windows to their own layers.
-  const cuts=def.poly.map(()=>[]),loose=[];
-  const place=(seg,layer)=>{let best=null;
-    def.poly.forEach((a,k)=>{const b=def.poly[(k+1)%def.poly.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(!L)return;
-      const at=seg.map(p=>({t:((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L,off:Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)/L}));
-      const t0=Math.max(0,Math.min(at[0].t,at[1].t)),t1=Math.min(L,Math.max(at[0].t,at[1].t)),off=Math.max(at[0].off,at[1].off);
-      if(t1-t0>0.1&&off<1&&(!best||off<best.off))best={k,t0,t1,off,layer};});
-    if(best)cuts[best.k].push(best);else loose.push([layer,seg]);};
-  for(const d of def.doors)place(d.p,"DOORS");for(const w of def.windows)place(w.p,"WINDOWS");
-  def.poly.forEach((a,k)=>{const b=def.poly[(k+1)%def.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,at=t=>M([a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L]);let c=0;
-    for(const s of cuts[k].sort((p,q)=>p.t0-q.t0)){const t0=Math.max(c,s.t0);if(s.t1<=t0)continue;line("WALLS",at(c),at(t0));line(s.layer,at(t0),at(s.t1));c=s.t1;}
-    line("WALLS",at(c),at(L));});
-  for(const [l,s] of loose)line(l,M(s[0]),M(s[1]));
+  for(const r of wallRuns(def))line(r.layer,M(r.a),M(r.b));
 
   // Door leaves (drawn open) and their swings.
   for(const z of zones)if(z.kind==="door")for(const [H,t] of z.dbl?[[z.a,z.t],[z.b,[-z.t[0],-z.t[1]]]]:[[z.a,z.t]]){
@@ -220,8 +238,74 @@ function layoutToDxf(def,state,zones,opts){
   g(0,"ENDSEC",0,"EOF");
   return out.join("\r\n")+"\r\n";
 }
-if(typeof module!=="undefined")module.exports=layoutToDxf;
+// makeView3d(T, Orbit, host, onPick): a 3D view of the current layout, drawn from the same data as the plan.
+// T = three.js, Orbit = its OrbitControls. update(d) redraws everything; d is built by data3d() in the page.
+// Axes: x = room x, y = up, z = toward the viewer. Like the DXF, it shows the room as it really is, never mirrored.
+function makeView3d(T,Orbit,host,onPick){
+  const gl=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,0.5,600),cv=gl.domElement;
+  gl.setPixelRatio(Math.min(2,devicePixelRatio||1));cv.setAttribute("aria-label","3D view of the selected room");cv.style.display="block";
+  const tags=document.createElement("div");tags.className="tags";host.append(cv,tags);
+  scene.add(new T.HemisphereLight(0xffffff,0x9aa4ab,2.1));const sun=new T.DirectionalLight(0xffffff,1.5);sun.position.set(-0.5,1,0.7);scene.add(sun);
+  const ctl=new Orbit(cam,cv);ctl.maxPolarAngle=1.5;ctl.minDistance=4;ctl.maxDistance=220;ctl.screenSpacePanning=false;
+  const probe=document.createElement("i");probe.hidden=true;host.append(probe);
+  const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;},col=v=>new T.Color(css(v));
+  let group=null,labels=[],data=null,room=null;
 
+  const quad=(p,q,y0,y1)=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute([p[0],y0,p[1],q[0],y0,q[1],q[0],y1,q[1],p[0],y1,p[1]],3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();return g;};
+  function floor(d,Z){
+    const k=Math.min(48,2048/Math.max(d.BW,d.BH)),c=document.createElement("canvas");c.width=Math.ceil(d.BW*k);c.height=Math.ceil(d.BH*k);const x=c.getContext("2d");x.scale(c.width/d.BW,c.height/d.BH);
+    x.fillStyle=css("--bg");x.fillRect(0,0,d.BW,d.BH);x.strokeStyle=css("--grid");x.lineWidth=0.05;x.beginPath();
+    for(let i=1;i<d.BW;i++){x.moveTo(i,0);x.lineTo(i,d.BH);}for(let i=1;i<d.BH;i++){x.moveTo(0,Z(i));x.lineTo(d.BW,Z(i));}x.stroke();
+    x.setLineDash([0.3,0.22]);x.lineWidth=0.08;
+    if(d.showWalk)for(const i of d.items){if(i.over||i.c<=0)continue;x.beginPath();x.roundRect(i.x-i.c,Math.min(Z(i.y),Z(i.y+i.d))-i.c,i.w+2*i.c,i.d+2*i.c,i.c);x.fillStyle=x.strokeStyle=css(i.bad?"--warn":"--teal");x.globalAlpha=0.1;x.fill();x.globalAlpha=0.8;x.stroke();x.globalAlpha=1;}
+    x.strokeStyle=css("--mute");
+    for(const z of d.zones){if(z.kind!=="door")continue;for(const [H,t] of z.dbl?[[z.a,z.t],[z.b,[-z.t[0],-z.t[1]]]]:[[z.a,z.t]]){const h=[H[0],Z(H[1])],o=[H[0]+z.n[0]*z.leaf,Z(H[1]+z.n[1]*z.leaf)],e=[H[0]+t[0]*z.leaf,Z(H[1]+t[1]*z.leaf)];
+      const A=Math.atan2(o[1]-h[1],o[0]-h[0]),B=Math.atan2(e[1]-h[1],e[0]-h[0]);x.beginPath();x.moveTo(...h);x.lineTo(...o);x.arc(h[0],h[1],z.leaf,A,B,(o[0]-h[0])*(e[1]-h[1])-(o[1]-h[1])*(e[0]-h[0])<0);x.stroke();}}
+    const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;tx.wrapS=tx.wrapT=T.ClampToEdgeWrapping;tx.repeat.set(1/d.BW,1/d.BH);tx.offset.set(0,1);
+    const g=new T.ShapeGeometry(new T.Shape(d.def.poly.map(p=>new T.Vector2(p[0],-Z(p[1])))));g.rotateX(-Math.PI/2);
+    return new T.Mesh(g,new T.MeshBasicMaterial({map:tx,side:T.DoubleSide}));
+  }
+  function build(d){
+    const G=new T.Group(),Z=y=>d.def.flip?d.BH-y:y,H=d.def.ceil||9;G.add(floor(d,Z));
+    // Walls face inward only, so the ones between you and the room disappear as you turn it. A low strip marks where they stand.
+    const wall=new T.MeshLambertMaterial({color:col("--wall3d")}),glass=new T.MeshBasicMaterial({color:col("--teal"),transparent:true,opacity:0.35,depthWrite:false}),base=new T.MeshBasicMaterial({color:col("--ink"),side:T.DoubleSide});
+    for(const r of d.runs){if(r.loose)continue;let a=[r.a[0],Z(r.a[1])],b=[r.b[0],Z(r.b[1])];
+      const dx=r.b[0]-r.a[0],dy=r.b[1]-r.a[1],L=Math.hypot(dx,dy),n=[-dy/L*0.2,dx/L*0.2],m=[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2],s=d.inside(m[0]+n[0],m[1]+n[1])?1:-1;
+      const inward=[n[0]*s,(d.def.flip?-1:1)*n[1]*s];if(-(b[1]-a[1])*inward[0]+(b[0]-a[0])*inward[1]<0)[a,b]=[b,a];
+      const put=(y0,y1,mt)=>{if(y1-y0>0.02)G.add(new T.Mesh(quad(a,b,y0,y1),mt));};
+      if(r.layer==="WALLS")put(0,H,wall);
+      else if(r.layer==="DOORS")put(Math.min(H,r.src.h||7),H,wall);
+      else{const z0=Math.min(H,r.src.z!=null?r.src.z:3),z1=Math.min(H,z0+(r.src.h||4));put(0,z0,wall);put(z0,z1,glass);put(z1,H,wall);}
+      if(r.layer!=="DOORS")put(0,0.22,base);}
+    labels=[];tags.textContent="";
+    for(const i of d.items){const area=i.area,h=area?0.08:i.h,z0=Math.min(Z(i.y),Z(i.y+i.d)),y0=i.over?i.z:0;
+      const fill=col(area?"--mat":i.lock?"--lock3d":i.mach?"--mach3d":"--item3d"),mark=i.sel?"--teal":i.bad?"--warn":null;if(mark)fill.lerp(col(mark),i.sel?0.55:0.4);
+      const box=(w,t,dd,x,y,z,o)=>{const g=new T.BoxGeometry(w,t,dd),m=new T.Mesh(g,new T.MeshLambertMaterial({color:fill,transparent:o<1,opacity:o,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));m.position.set(x+w/2,y+t/2,z+dd/2);m.userData.id=i.id;
+        const e=new T.LineSegments(new T.EdgesGeometry(g),new T.LineBasicMaterial({color:col(mark||(i.mach?"--machS":"--itemS"))}));e.position.copy(m.position);e.raycast=()=>{};G.add(m,e);};
+      box(i.w,h,i.d,i.x,y0,z0,i.kind==="field"||!area?1:0.5);
+      if(i.kind==="field"){const t=0.12;box(i.w,i.h,t,i.x,0,z0,0.35);box(i.w,i.h,t,i.x,0,z0+i.d-t,0.35);box(t,i.h,i.d,i.x,0,z0,0.35);box(t,i.h,i.d,i.x+i.w-t,0,z0,0.35);}
+      const el=document.createElement("span");el.textContent=i.name;if(i.sel)el.className="on";tags.append(el);labels.push({el,sel:i.sel,p:new T.Vector3(i.x+i.w/2,y0+h+0.15,z0+i.d/2),w:0,h:0});}
+    for(const l of labels){l.w=l.el.offsetWidth;l.h=l.el.offsetHeight;}
+    return G;
+  }
+  function drop(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});scene.remove(g);}
+  function draw(){if(!data||!cv.clientWidth)return;gl.render(scene,cam);
+    // Labels: nearest first, and skip any that would cover one already placed.
+    const W=cv.clientWidth,Hh=cv.clientHeight,used=[],v=new T.Vector3();
+    for(const l of labels.slice().sort((a,b)=>(b.sel?1:0)-(a.sel?1:0)||a.p.distanceToSquared(cam.position)-b.p.distanceToSquared(cam.position))){v.copy(l.p).project(cam);const x=(v.x+1)/2*W-l.w/2,y=(1-v.y)/2*Hh-l.h;
+      const ok=v.z<1&&x>=0&&y>=0&&x+l.w<=W&&y+l.h<=Hh&&!used.some(u=>x<u[0]+u[2]&&u[0]<x+l.w&&y<u[1]+u[3]&&u[1]<y+l.h);l.el.style.visibility=ok?"visible":"hidden";if(ok){used.push([x,y,l.w,l.h]);l.el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;}}}
+  function fit(){if(!data)return;const {BW,BH}=data,top=Math.min(data.def.ceil||8,8),v=new T.Vector3(),dir=new T.Vector3(-0.22,1,0.95).normalize();ctl.target.set(BW/2,0,BH/2);
+    for(let r=8;r<200;r*=1.04){cam.position.copy(ctl.target).addScaledVector(dir,r);cam.lookAt(ctl.target);cam.updateMatrixWorld();let ok=true;
+      for(const x of [0,BW])for(const y of [0,top])for(const z of [0,BH]){v.set(x,y,z).project(cam);if(v.z>1||Math.abs(v.x)>0.95||Math.abs(v.y)>0.93)ok=false;}if(ok)break;}
+    ctl.update();draw();}
+  function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();draw();}
+  let down=null;
+  cv.addEventListener("pointerdown",e=>{down=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null;});
+  cv.addEventListener("pointerup",e=>{if(!down||!e.isPrimary||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;down=null;const b=cv.getBoundingClientRect(),ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);const hit=ray.intersectObjects(group.children).find(h=>h.object.userData.id||!h.object.material.transparent);onPick(hit&&hit.object.userData.id||null);});
+  ctl.addEventListener("change",draw);new ResizeObserver(size).observe(host);
+  return {fit,update(d){data=d;if(group)drop(group);group=build(d);scene.add(group);if(room!==d.room){room=d.room;size();fit();}else draw();}};
+}
 const SNAP=0.25;
 const LIB=[
  ["Work surfaces",[["table","Table",6,2.5],["bench","Workbench",6,3],["standbench","Standing bench",5,2.5],["elecbench","Electronics bench",5,2.5],["assembly","Assembly table",8,4]]],
@@ -231,31 +315,33 @@ const LIB=[
  ["Safety",[["eyewash","Eyewash station",2,1.5,3],["firstaid","First aid station",2,1,3]]],
  ["Other",[["custom","Custom item",4,2]]]];
 const LIBK={};LIB.forEach(([g,a])=>a.forEach(e=>LIBK[e[0]]={kind:e[0],name:e[1],w:e[2],d:e[3],clr:e[4],group:g}));
+// Typical heights in feet, for items without a scanned or typed one.
+const HT={table:2.5,bench:3,standbench:3.5,elecbench:2.5,assembly:3,lathe:4.5,mill:7,drillpress:5.5,bandsaw:6,grinder:4,printer:5,laser:3.5,cnc:5,cart:3,shelf:6,cabinet:6,flam:5.5,lockers:6,field:1,testarea:0.1,eyewash:3.5,firstaid:5};
 const isMach=k=>LIBK[k]&&LIBK[k].group==="Machines",isArea=k=>LIBK[k]&&LIBK[k].group==="Practice and test";
 const LAB={name:"A2 STEAM Lab",poly:[[0,0],[40.94,0],[40.94,23.52],[4.36,23.52],[4.36,27.88],[0,27.88]],
- doors:[{p:[[2.1,0],[8.14,0]],w:6.04,kind:"door"}],windows:[[11,15],[17,21],[24,28],[30,33.6]].map(([a,b])=>({p:[[a,0],[b,0]]})),
+ doors:[{p:[[2.1,0],[8.14,0]],w:6.04,h:6.99,kind:"door"}],windows:[[11,15],[17,21],[24,28],[30,33.6]].map(([a,b])=>({p:[[a,0],[b,0]]})),
  ceil:19.33,area:981.5,flip:1,
  note:"Window positions and the inward door swing are estimates. The loft is storage only and isn't shown.",
  items:[
- {id:"t1",name:"Table 1",kind:"table",x:28.97,y:1.27,w:3.43,d:2.3,low:1},
- {id:"s1",name:"Storage",kind:"storage",x:29.88,y:12.82,w:2.44,d:8.14,low:1},
- {id:"t2",name:"Table 2",kind:"table",x:0.74,y:13.3,w:2.05,d:2.0},
- {id:"s2",name:"Cabinet run",kind:"storage",x:29.95,y:20.97,w:7.12,d:2.15,lock:1},
- {id:"so",name:"Sofa",kind:"sofa",x:0.01,y:5.85,w:2.87,d:6.29},
- {id:"s3",name:"Counter",kind:"storage",x:38.46,y:0.56,w:2.48,d:5.99,low:1,lock:1},
- {id:"s4",name:"Cabinet",kind:"storage",x:0.28,y:0,w:1.8,d:2.73,low:1},
- {id:"t3",name:"Table 3",kind:"table",x:21.88,y:3.36,w:4.55,d:2.84},
- {id:"t4",name:"Table 4",kind:"table",x:23.91,y:9.78,w:2.59,d:4.6},
- {id:"s5",name:"Cabinet",kind:"storage",x:34.7,y:0,w:2.53,d:2.52,low:1,lock:1},
- {id:"st",name:"Stairs to loft",kind:"stairs",x:0.01,y:18.99,w:3.7,d:7.12,lock:1},
- {id:"up",name:"Upper cabinets",kind:"storage",x:39.6,y:0.64,w:1.34,d:22.88,lock:1,over:1},
- {id:"t5",name:"Table 5",kind:"table",x:8.6,y:8.3,w:2.75,d:5.3},
- {id:"t6",name:"Table 6",kind:"table",x:13.15,y:17.69,w:2.47,d:3.71},
- {id:"sk",name:"Sink",kind:"sink",x:38.67,y:3.73,w:1.61,d:1.96,lock:1,over:1},
- {id:"s6",name:"Base cabinets",kind:"storage",x:38.55,y:8.84,w:2.39,d:14.18,lock:1},
- {id:"t7",name:"Table 7",kind:"table",x:21.34,y:18.11,w:2.33,d:4.13}],
+ {id:"t1",name:"Table 1",kind:"table",x:28.97,y:1.27,w:3.43,d:2.3,h:2.42,low:1},
+ {id:"s1",name:"Storage",kind:"storage",x:29.88,y:12.82,w:2.44,d:8.14,h:3.43,low:1},
+ {id:"t2",name:"Table 2",kind:"table",x:0.74,y:13.3,w:2.05,d:2.0,h:1.78},
+ {id:"s2",name:"Cabinet run",kind:"storage",x:29.95,y:20.97,w:7.12,d:2.15,h:3.43,lock:1},
+ {id:"so",name:"Sofa",kind:"sofa",x:0.01,y:5.85,w:2.87,d:6.29,h:2.59},
+ {id:"s3",name:"Counter",kind:"storage",x:38.46,y:0.56,w:2.48,d:5.99,h:2.99,low:1,lock:1},
+ {id:"s4",name:"Cabinet",kind:"storage",x:0.28,y:0,w:1.8,d:2.73,h:3.21,low:1},
+ {id:"t3",name:"Table 3",kind:"table",x:21.88,y:3.36,w:4.55,d:2.84,h:2.68},
+ {id:"t4",name:"Table 4",kind:"table",x:23.91,y:9.78,w:2.59,d:4.6,h:2.6},
+ {id:"s5",name:"Cabinet",kind:"storage",x:34.7,y:0,w:2.53,d:2.52,h:3.41,low:1,lock:1},
+ {id:"st",name:"Stairs to loft",kind:"stairs",x:0.01,y:18.99,w:3.7,d:7.12,h:4.67,lock:1},
+ {id:"up",name:"Upper cabinets",kind:"storage",x:39.6,y:0.64,w:1.34,d:22.88,h:2.76,z:4.4,lock:1,over:1},
+ {id:"t5",name:"Table 5",kind:"table",x:8.6,y:8.3,w:2.75,d:5.3,h:2.69},
+ {id:"t6",name:"Table 6",kind:"table",x:13.15,y:17.69,w:2.47,d:3.71,h:3.51},
+ {id:"sk",name:"Sink",kind:"sink",x:38.67,y:3.73,w:1.61,d:1.96,h:0.81,z:2.18,lock:1,over:1},
+ {id:"s6",name:"Base cabinets",kind:"storage",x:38.55,y:8.84,w:2.39,d:14.18,h:3,lock:1},
+ {id:"t7",name:"Table 7",kind:"table",x:21.34,y:18.11,w:2.33,d:4.13,h:3.52}],
  sugg:{label:"FTC field layout",remove:["so"],add:[{id:"field",name:"FTC field",kind:"field",x:9.32,y:5.71,w:12.17,d:12.17,clr:3}],moves:{t1:[21.55,0.3,3.43,2.3],t2:[34.55,10.8,2,2.05],t3:[24.8,12.8,2.84,4.55],t4:[27.05,3.3,4.6,2.59],t5:[27.05,8.05,5.3,2.75],t6:[3.8,10.05,2.47,3.71],t7:[23.55,21.05,4.13,2.33]}}};
-const SHOP=Object.assign({"name":"Pioneer Machine Shop","poly":[[39.05,17.63],[0.41,17.63],[0,0],[39.05,0]],"doors":[{"p":[[22.84,0],[25.45,0]],"w":2.61,"kind":"door"},{"p":[[39.05,11.26],[39.05,14.25]],"w":2.99,"kind":"door"},{"p":[[0.37,15.91],[0.29,12.34]],"w":3.57,"kind":"opening"}],"windows":[{"p":[[25.51,17.63],[17.57,17.63]]},{"p":[[15.08,0],[21.96,0]]},{"p":[[2.27,0],[13.16,0]]}],"items":[{"id":"i0","name":"Storage 1","kind":"storage","x":1.25,"y":0,"w":20.27,"d":2.54,"h":3.22,"low":1,"over":0,"lock":1},{"id":"i1","name":"Storage 2","kind":"storage","x":0.16,"y":6.89,"w":2.19,"d":3.65,"h":3.15,"low":1,"over":0,"lock":1},{"id":"i2","name":"Storage 3","kind":"storage","x":0.41,"y":16.47,"w":6.05,"d":1.16,"h":3.11,"low":1,"over":0,"lock":1},{"id":"i3","name":"Storage 4","kind":"storage","x":6.51,"y":16.63,"w":4.77,"d":1,"h":7.42,"low":0,"over":0,"lock":1},{"id":"i4","name":"Storage 5","kind":"storage","x":28.51,"y":15.69,"w":7.85,"d":1.94,"h":7.03,"low":0,"over":0,"lock":1},{"id":"i5","name":"Storage 6","kind":"storage","x":0.07,"y":2.94,"w":1.31,"d":8.17,"h":2.44,"low":1,"over":1,"lock":1},{"id":"i6","name":"Table 1","kind":"table","x":13.27,"y":4.8,"w":6.21,"d":4.71,"h":3.24,"low":0,"over":0,"lock":0},{"id":"i7","name":"Table 2","kind":"table","x":16.69,"y":14.31,"w":5.16,"d":3.03,"h":3.21,"low":0,"over":0,"lock":0},{"id":"i8","name":"Table 3","kind":"table","x":11.57,"y":12.57,"w":5.21,"d":4.24,"h":2.69,"low":0,"over":0,"lock":0},{"id":"i9","name":"Storage 7","kind":"storage","x":1.27,"y":17.24,"w":6.2,"d":0.39,"h":2.11,"low":1,"over":1,"lock":1},{"id":"i10","name":"Storage 8","kind":"storage","x":6.71,"y":5.07,"w":4.21,"d":5.66,"h":3.26,"low":1,"over":0,"lock":0},{"id":"i11","name":"Table 4","kind":"table","x":28.59,"y":7.03,"w":4.56,"d":4.36,"h":3.27,"low":0,"over":0,"lock":0}],"ceil":14.3,"area":684.9,"scanned":"2026-12-14"},{note:"The scanner has no machine category, so machines show up as “Storage” or “Table” boxes: rename them, set their clearance, and lock the heavy ones. The tall, narrow door beside the windows is unconfirmed."});
+const SHOP=Object.assign({"name":"Pioneer Machine Shop","poly":[[39.05,17.63],[0.41,17.63],[0,0],[39.05,0]],"doors":[{"p":[[22.84,0],[25.45,0]],"w":2.61,"h":9.94,"kind":"door"},{"p":[[39.05,11.26],[39.05,14.25]],"w":2.99,"h":7.02,"kind":"door"},{"p":[[0.37,15.91],[0.29,12.34]],"w":3.57,"h":7.09,"kind":"opening"}],"windows":[{"p":[[25.51,17.63],[17.57,17.63]],"h":3.04,"z":4.07},{"p":[[15.08,0],[21.96,0]],"h":6.28,"z":4.18},{"p":[[2.27,0],[13.16,0]],"h":5.25,"z":4.86}],"items":[{"id":"i0","name":"Storage 1","kind":"storage","x":1.25,"y":0,"w":20.27,"d":2.54,"h":3.22,"low":1,"over":0,"lock":1},{"id":"i1","name":"Storage 2","kind":"storage","x":0.16,"y":6.89,"w":2.19,"d":3.65,"h":3.15,"low":1,"over":0,"lock":1},{"id":"i2","name":"Storage 3","kind":"storage","x":0.41,"y":16.47,"w":6.05,"d":1.16,"h":3.11,"low":1,"over":0,"lock":1},{"id":"i3","name":"Storage 4","kind":"storage","x":6.51,"y":16.63,"w":4.77,"d":1,"h":7.42,"low":0,"over":0,"lock":1},{"id":"i4","name":"Storage 5","kind":"storage","x":28.51,"y":15.69,"w":7.85,"d":1.94,"h":7.03,"low":0,"over":0,"lock":1},{"id":"i5","name":"Storage 6","kind":"storage","x":0.07,"y":2.94,"w":1.31,"d":8.17,"h":2.44,"low":1,"over":1,"lock":1,"z":4.52},{"id":"i6","name":"Table 1","kind":"table","x":13.27,"y":4.8,"w":6.21,"d":4.71,"h":3.24,"low":0,"over":0,"lock":0},{"id":"i7","name":"Table 2","kind":"table","x":16.69,"y":14.31,"w":5.16,"d":3.03,"h":3.21,"low":0,"over":0,"lock":0},{"id":"i8","name":"Table 3","kind":"table","x":11.57,"y":12.57,"w":5.21,"d":4.24,"h":2.69,"low":0,"over":0,"lock":0},{"id":"i9","name":"Storage 7","kind":"storage","x":1.27,"y":17.24,"w":6.2,"d":0.39,"h":2.11,"low":1,"over":1,"lock":1,"z":4.48},{"id":"i10","name":"Storage 8","kind":"storage","x":6.71,"y":5.07,"w":4.21,"d":5.66,"h":3.26,"low":1,"over":0,"lock":0},{"id":"i11","name":"Table 4","kind":"table","x":28.59,"y":7.03,"w":4.56,"d":4.36,"h":3.27,"low":0,"over":0,"lock":0}],"ceil":14.3,"area":684.9,"scanned":"2026-12-14"},{note:"The scanner has no machine category, so machines show up as “Storage” or “Table” boxes: rename them, set their clearance, and lock the heavy ones. The tall, narrow door beside the windows is unconfirmed."});
 const BUILTIN={lab:LAB,shop:SHOP};
 const cp=o=>JSON.parse(JSON.stringify(o));
 const $=id=>document.getElementById(id);
@@ -294,6 +380,9 @@ const rdist=(p,q)=>Math.hypot(Math.max(q.x-(p.x+p.w),p.x-(q.x+q.w),0),Math.max(q
 function inRoom(r){const e=0.3,P=G.poly;
   if(![[r.x+e,r.y+e],[r.x+r.w-e,r.y+e],[r.x+e,r.y+r.d-e],[r.x+r.w-e,r.y+r.d-e]].every(([x,y])=>pip(x,y,P)))return false;
   return !P.some(([x,y])=>x>r.x+e&&x<r.x+r.w-e&&y>r.y+e&&y<r.y+r.d-e);}
+// Height, and height off the floor for wall-mounted items. Layouts saved before heights existed look up the room's own item.
+const orig=i=>roomDef(ST.cur).items.find(o=>o.id===i.id&&o.kind===i.kind)||{};
+const hgt=i=>i.h!=null?i.h:orig(i).h!=null?orig(i).h:HT[i.kind]||3,offFloor=i=>i.z!=null?i.z:orig(i).z!=null?orig(i).z:4.5;
 const clr=i=>i.clr!=null?i.clr:S().walkGap;
 function findSpot(w,d,skipId){
   const floor=S().items.filter(i=>!i.over&&i.id!==skipId),best=obs=>{let b=null;
@@ -387,7 +476,7 @@ function render(){
   $("issues").innerHTML=n?A.out.map(o=>`<li data-id="${esc(o.id)}">${esc(o.t)}</li>`).join(""):`<li class="good">No conflicts. Every item has its clearance.</li>`;
   $("showWalk").checked=s.showWalk!==false;$("walk").value=s.walkGap;$("preset").value=s.preset||"scan";
   $("undo").disabled=!hist.length;
-  renderSel();persist();
+  renderSel();persist();if(in3d)draw3d(A);
 }
 function renderSel(){
   const B=$("selBody"),s=S();
@@ -395,22 +484,38 @@ function renderSel(){
   const i=s.items.find(x=>x.id===sel);if(!i){sel=null;return renderSel();}
   const g=gapsOf(i),f=v=>isFinite(v)?fi(v):"–";
   B.innerHTML=`<div class="row"><input type="text" id="iName" value="${esc(i.name)}" aria-label="Name" maxlength="40"></div>
-  <div class="row"><label class="inl">W <input type="number" id="iW" step="0.25" min="0.5" max="40" value="${r2(i.w)}"></label><label class="inl">D <input type="number" id="iD" step="0.25" min="0.5" max="40" value="${r2(i.d)}"></label><label class="inl">Clearance <input type="number" id="iC" step="0.5" min="0" max="10" value="${r2(clr(i))}" ${i.clr==null?'title="Using the default clearance"':""}></label></div>
+  <div class="row"><label class="inl">W <input type="number" id="iW" step="0.25" min="0.5" max="40" value="${r2(i.w)}"></label><label class="inl">D <input type="number" id="iD" step="0.25" min="0.5" max="40" value="${r2(i.d)}"></label><label class="inl">H <input type="number" id="iH" step="0.25" min="0.1" max="20" value="${r2(hgt(i))}" title="Height, used in the 3D view"></label><label class="inl">Clearance <input type="number" id="iC" step="0.5" min="0" max="10" value="${r2(clr(i))}" ${i.clr==null?'title="Using the default clearance"':""}></label></div>
   <div class="row"><button id="iRot">Rotate 90°</button><button id="iFind">Find a spot</button><button id="iDup">Duplicate</button><button id="iLock">${i.lock?"Unlock":"Lock"}</button><button id="iDel" class="danger">Delete</button></div>
   <p class="muted">${fi(i.w)} × ${fi(i.d)}${i.over?"":`. Clear space: left ${f(g.l)}, right ${f(g.r)}, ${s.flip?"below":"above"} ${f(g.t)}, ${s.flip?"above":"below"} ${f(g.b)}`}. ${i.clr==null&&!i.over?"Uses the default clearance. ":""}${i.low?"Low-confidence scan item: check its real size. ":""}${i.over?"Wall-mounted or on a counter; doesn't block floor space. ":""}${i.lock?"Locked so it can't be dragged by accident.":""}</p>`;
   $("iName").onchange=e=>{push();i.name=e.target.value.trim()||i.name;render();};
   $("iW").onchange=e=>{const v=+e.target.value;if(v>0){push();i.w=v;render();}};
   $("iD").onchange=e=>{const v=+e.target.value;if(v>0){push();i.d=v;render();}};
+  $("iH").onchange=e=>{const v=+e.target.value;if(v>0){push();i.h=v;render();}};
   $("iC").onchange=e=>{const v=+e.target.value;if(v>=0){push();i.clr=v;render();}};
   $("iRot").onclick=()=>rot(i);
   $("iFind").onclick=()=>{push();const p=findSpot(i.w,i.d,i.id);i.x=p.x;i.y=p.y;render();$("loadMsg").textContent=p.moved?`No open spot fits ${i.name}: it's placed where only movable items are in the way.`:"";};
-  $("iDup").onclick=()=>{push();const n=cp(i);n.id="n"+(++s.seq);n.lock=0;n.low=0;n.over=0;const p=findSpot(n.w,n.d,null);n.x=p.x;n.y=p.y;s.items.push(n);sel=n.id;render();};
+  $("iDup").onclick=()=>{push();const n=cp(i);n.id="n"+(++s.seq);n.h=hgt(i);n.lock=0;n.low=0;n.over=0;const p=findSpot(n.w,n.d,null);n.x=p.x;n.y=p.y;s.items.push(n);sel=n.id;render();};
   $("iLock").onclick=()=>{push();i.lock=i.lock?0:1;render();};
   $("iDel").onclick=()=>del();
 }
 function rot(i){push();const cx=i.x+i.w/2,cy=i.y+i.d/2;[i.w,i.d]=[i.d,i.w];i.x=snap(cx-i.w/2);i.y=snap(cy-i.d/2);render();}
 function del(){if(!sel)return;push();S().items=S().items.filter(x=>x.id!==sel);sel=null;render();}
 function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:S().flip?G.BH-q.y:q.y};}
+// 3D view: same data, redrawn by render(). three.js loads the first time someone opens it.
+let in3d=false,view3=null,loading3=false;
+function draw3d(A){const s=S(),def=roomDef(ST.cur);
+  view3.update({room:ST.cur,def,BW:G.BW,BH:G.BH,zones:G.zones,runs:wallRuns(def),inside:(x,y)=>pip(x,y,G.poly),showWalk:s.showWalk!==false,
+    items:s.items.map(i=>({id:i.id,name:i.name,kind:i.kind,x:i.x,y:i.y,w:i.w,d:i.d,h:hgt(i),z:offFloor(i),over:i.over,lock:i.lock,c:clr(i),mach:isMach(i.kind),area:isArea(i.kind),bad:A.bad.has(i.id),sel:i.id===sel}))});}
+function setView(on){in3d=on;$("plan").toggleAttribute("hidden",on);$("stage").hidden=!on;$("flip").hidden=on;$("fit3").hidden=!on;$("v2").setAttribute("aria-pressed",!on);$("v3").setAttribute("aria-pressed",on);
+  $("viewMsg").textContent=on?(matchMedia("(pointer:coarse)").matches?"Drag to turn, pinch to zoom, two fingers to slide. Tap an item to select it.":"Drag to turn, scroll to zoom, right-drag to slide. Click an item to select it."):"";render();}
+$("v2").onclick=()=>{loading3=false;setView(false);};
+$("v3").onclick=async()=>{if(in3d||loading3)return;loading3=true;$("viewMsg").textContent="Loading the 3D view…";
+  try{if(!view3){const [T,O]=await Promise.all([import("three"),import("three-orbit")]);if(!view3)view3=makeView3d(T,O.OrbitControls,$("stage"),id=>{sel=id;render();});}
+    if(loading3)setView(true);}
+  catch(e){console.error(e);setView(false);$("viewMsg").textContent="The 3D view couldn't start. Check your internet connection, or try another browser.";}
+  loading3=false;};
+$("fit3").onclick=()=>view3.fit();
+const retheme=()=>{if(in3d)render();};new MutationObserver(retheme).observe(document.documentElement,{attributeFilter:["data-theme"]});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",retheme);
 let drag=null;
 svg.addEventListener("pointerdown",e=>{
   const rh=e.target.closest("[data-rot]");if(rh){const ri=S().items.find(x=>x.id===rh.dataset.rot);if(ri)rot(ri);e.preventDefault();return;}

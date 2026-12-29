@@ -10,7 +10,7 @@
    COLOUR white sheet, ink, steel blue-grey for machines, field-mat grey for practice areas, teal for clearances, amber for conflicts
    TYPE Libre Caslon Text title + Inter
    LAYOUT room switcher and figures across the top, toolbar, plan full width, details/issues/saved below; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#14161a,#e7eaec);--mute:light-dark(#5b636b,#9aa4ab);--rule:light-dark(#d9dee2,#2a3439);--floor:light-dark(#f6f7f8,#151c1f);--grid:light-dark(#e6e9ec,#1e272b);--panel:light-dark(#f3f5f6,#162024);--item:light-dark(#e3e8ec,#2a363c);--itemS:light-dark(#8a96a0,#6a7880);--lock:light-dark(#c9d0d6,#3a464c);--mach:light-dark(#c3d3e3,#2b4055);--machS:light-dark(#3d5a78,#8fb0d0);--teal:light-dark(#0b5d63,#5fc1c8);--mat:#5a5f66;--warn:light-dark(#c25e00,#ffa53d)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#14161a,#e7eaec);--mute:light-dark(#5b636b,#9aa4ab);--rule:light-dark(#d9dee2,#2a3439);--floor:light-dark(#f6f7f8,#151c1f);--grid:light-dark(#e6e9ec,#1e272b);--panel:light-dark(#f3f5f6,#162024);--item:light-dark(#e3e8ec,#2a363c);--itemS:light-dark(#8a96a0,#6a7880);--lock:light-dark(#c9d0d6,#3a464c);--mach:light-dark(#c3d3e3,#2b4055);--machS:light-dark(#3d5a78,#8fb0d0);--teal:light-dark(#0b5d63,#5fc1c8);--mat:#5a5f66;--wall3d:light-dark(#dfe4e8,#3a464d);--item3d:light-dark(#d3dbe2,#71828d);--lock3d:light-dark(#aab4bd,#55636c);--mach3d:light-dark(#9db8d3,#4f7aa3);--warn:light-dark(#c25e00,#ffa53d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -42,6 +42,11 @@ select.add{max-width:13em;background:var(--ink);color:var(--bg);border-color:var
 label.inl{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
 input[type=number],input[type=text]{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:16px;width:4.2em}
 input[type=text]{width:100%}
+.viewrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.seg{display:inline-flex}.seg button{border-radius:0;min-width:64px;justify-content:center}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0;border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#stage{position:relative;height:clamp(340px,64vh,720px);cursor:grab}#stage:active{cursor:grabbing}
+.tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}.tags span{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;line-height:1.3;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--bg) 78%,transparent)}.tags .on{background:var(--teal);color:var(--bg);font-weight:600}
 .planwrap{border:1px solid var(--rule);border-radius:10px;background:var(--floor);overflow:hidden}
 #plan{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #plan text{font-family:Inter,sans-serif;paint-order:stroke;stroke:var(--floor);stroke-linejoin:round;pointer-events:none}
@@ -91,14 +96,19 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
   <select id="add" class="add" aria-label="Add an item"></select>
   <select id="preset" aria-label="Start from"></select>
   <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-  <button id="flip" title="Mirror the plan top to bottom">Flip view</button>
   <button id="dxf" title="Download this layout as a full-size CAD drawing, in inches" hidden>Export DXF</button>
   <span class="sep"></span>
   <label class="inl">Default clearance <input type="number" id="walk" min="0" max="8" step="0.5"> ft</label>
   <label class="inl"><input type="checkbox" id="showWalk" checked> Show clearances</label>
 </div>
 
-<div class="planwrap"><svg id="plan" tabindex="0" aria-label="Floor plan of the selected room"></svg></div>
+<div class="viewrow">
+  <div class="seg" role="group" aria-label="View"><button id="v2" aria-pressed="true">Plan</button><button id="v3" aria-pressed="false">3D</button></div>
+  <button id="flip" title="Mirror the plan top to bottom">Flip view</button>
+  <button id="fit3" hidden>Reset view</button>
+  <span class="muted" id="viewMsg" aria-live="polite"></span>
+</div>
+<div class="planwrap"><svg id="plan" tabindex="0" aria-label="Floor plan of the selected room"></svg><div id="stage" hidden></div></div>
 <div class="legend">
   <span><i style="background:var(--item);border:1px solid var(--itemS)"></i>Movable</span>
   <span><i style="background:var(--mach);border:1px solid var(--machS)"></i>Machine</span>
@@ -123,10 +133,13 @@ ul.saved li small{display:block;color:var(--mute);font-size:13px}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three-orbit":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js"}}</script>
 <script>
 {
 /*PARSER*/
+/*WALLS*/
 /*DXF*/
+/*VIEW3D*/
 const SNAP=0.25;
 const LIB=[
  ["Work surfaces",[["table","Table",6,2.5],["bench","Workbench",6,3],["standbench","Standing bench",5,2.5],["elecbench","Electronics bench",5,2.5],["assembly","Assembly table",8,4]]],
@@ -136,29 +149,31 @@ const LIB=[
  ["Safety",[["eyewash","Eyewash station",2,1.5,3],["firstaid","First aid station",2,1,3]]],
  ["Other",[["custom","Custom item",4,2]]]];
 const LIBK={};LIB.forEach(([g,a])=>a.forEach(e=>LIBK[e[0]]={kind:e[0],name:e[1],w:e[2],d:e[3],clr:e[4],group:g}));
+// Typical heights in feet, for items without a scanned or typed one.
+const HT={table:2.5,bench:3,standbench:3.5,elecbench:2.5,assembly:3,lathe:4.5,mill:7,drillpress:5.5,bandsaw:6,grinder:4,printer:5,laser:3.5,cnc:5,cart:3,shelf:6,cabinet:6,flam:5.5,lockers:6,field:1,testarea:0.1,eyewash:3.5,firstaid:5};
 const isMach=k=>LIBK[k]&&LIBK[k].group==="Machines",isArea=k=>LIBK[k]&&LIBK[k].group==="Practice and test";
 const LAB={name:"A2 STEAM Lab",poly:[[0,0],[40.94,0],[40.94,23.52],[4.36,23.52],[4.36,27.88],[0,27.88]],
- doors:[{p:[[2.1,0],[8.14,0]],w:6.04,kind:"door"}],windows:[[11,15],[17,21],[24,28],[30,33.6]].map(([a,b])=>({p:[[a,0],[b,0]]})),
+ doors:[{p:[[2.1,0],[8.14,0]],w:6.04,h:6.99,kind:"door"}],windows:[[11,15],[17,21],[24,28],[30,33.6]].map(([a,b])=>({p:[[a,0],[b,0]]})),
  ceil:19.33,area:981.5,flip:1,
  note:"Window positions and the inward door swing are estimates. The loft is storage only and isn't shown.",
  items:[
- {id:"t1",name:"Table 1",kind:"table",x:28.97,y:1.27,w:3.43,d:2.3,low:1},
- {id:"s1",name:"Storage",kind:"storage",x:29.88,y:12.82,w:2.44,d:8.14,low:1},
- {id:"t2",name:"Table 2",kind:"table",x:0.74,y:13.3,w:2.05,d:2.0},
- {id:"s2",name:"Cabinet run",kind:"storage",x:29.95,y:20.97,w:7.12,d:2.15,lock:1},
- {id:"so",name:"Sofa",kind:"sofa",x:0.01,y:5.85,w:2.87,d:6.29},
- {id:"s3",name:"Counter",kind:"storage",x:38.46,y:0.56,w:2.48,d:5.99,low:1,lock:1},
- {id:"s4",name:"Cabinet",kind:"storage",x:0.28,y:0,w:1.8,d:2.73,low:1},
- {id:"t3",name:"Table 3",kind:"table",x:21.88,y:3.36,w:4.55,d:2.84},
- {id:"t4",name:"Table 4",kind:"table",x:23.91,y:9.78,w:2.59,d:4.6},
- {id:"s5",name:"Cabinet",kind:"storage",x:34.7,y:0,w:2.53,d:2.52,low:1,lock:1},
- {id:"st",name:"Stairs to loft",kind:"stairs",x:0.01,y:18.99,w:3.7,d:7.12,lock:1},
- {id:"up",name:"Upper cabinets",kind:"storage",x:39.6,y:0.64,w:1.34,d:22.88,lock:1,over:1},
- {id:"t5",name:"Table 5",kind:"table",x:8.6,y:8.3,w:2.75,d:5.3},
- {id:"t6",name:"Table 6",kind:"table",x:13.15,y:17.69,w:2.47,d:3.71},
- {id:"sk",name:"Sink",kind:"sink",x:38.67,y:3.73,w:1.61,d:1.96,lock:1,over:1},
- {id:"s6",name:"Base cabinets",kind:"storage",x:38.55,y:8.84,w:2.39,d:14.18,lock:1},
- {id:"t7",name:"Table 7",kind:"table",x:21.34,y:18.11,w:2.33,d:4.13}],
+ {id:"t1",name:"Table 1",kind:"table",x:28.97,y:1.27,w:3.43,d:2.3,h:2.42,low:1},
+ {id:"s1",name:"Storage",kind:"storage",x:29.88,y:12.82,w:2.44,d:8.14,h:3.43,low:1},
+ {id:"t2",name:"Table 2",kind:"table",x:0.74,y:13.3,w:2.05,d:2.0,h:1.78},
+ {id:"s2",name:"Cabinet run",kind:"storage",x:29.95,y:20.97,w:7.12,d:2.15,h:3.43,lock:1},
+ {id:"so",name:"Sofa",kind:"sofa",x:0.01,y:5.85,w:2.87,d:6.29,h:2.59},
+ {id:"s3",name:"Counter",kind:"storage",x:38.46,y:0.56,w:2.48,d:5.99,h:2.99,low:1,lock:1},
+ {id:"s4",name:"Cabinet",kind:"storage",x:0.28,y:0,w:1.8,d:2.73,h:3.21,low:1},
+ {id:"t3",name:"Table 3",kind:"table",x:21.88,y:3.36,w:4.55,d:2.84,h:2.68},
+ {id:"t4",name:"Table 4",kind:"table",x:23.91,y:9.78,w:2.59,d:4.6,h:2.6},
+ {id:"s5",name:"Cabinet",kind:"storage",x:34.7,y:0,w:2.53,d:2.52,h:3.41,low:1,lock:1},
+ {id:"st",name:"Stairs to loft",kind:"stairs",x:0.01,y:18.99,w:3.7,d:7.12,h:4.67,lock:1},
+ {id:"up",name:"Upper cabinets",kind:"storage",x:39.6,y:0.64,w:1.34,d:22.88,h:2.76,z:4.4,lock:1,over:1},
+ {id:"t5",name:"Table 5",kind:"table",x:8.6,y:8.3,w:2.75,d:5.3,h:2.69},
+ {id:"t6",name:"Table 6",kind:"table",x:13.15,y:17.69,w:2.47,d:3.71,h:3.51},
+ {id:"sk",name:"Sink",kind:"sink",x:38.67,y:3.73,w:1.61,d:1.96,h:0.81,z:2.18,lock:1,over:1},
+ {id:"s6",name:"Base cabinets",kind:"storage",x:38.55,y:8.84,w:2.39,d:14.18,h:3,lock:1},
+ {id:"t7",name:"Table 7",kind:"table",x:21.34,y:18.11,w:2.33,d:4.13,h:3.52}],
  sugg:{label:"FTC field layout",remove:["so"],add:[{id:"field",name:"FTC field",kind:"field",x:9.32,y:5.71,w:12.17,d:12.17,clr:3}],moves:{t1:[21.55,0.3,3.43,2.3],t2:[34.55,10.8,2,2.05],t3:[24.8,12.8,2.84,4.55],t4:[27.05,3.3,4.6,2.59],t5:[27.05,8.05,5.3,2.75],t6:[3.8,10.05,2.47,3.71],t7:[23.55,21.05,4.13,2.33]}}};
 const SHOP=Object.assign(/*SHOP_JSON*/,{note:"The scanner has no machine category, so machines show up as “Storage” or “Table” boxes: rename them, set their clearance, and lock the heavy ones. The tall, narrow door beside the windows is unconfirmed."});
 const BUILTIN={lab:LAB,shop:SHOP};
@@ -199,6 +214,9 @@ const rdist=(p,q)=>Math.hypot(Math.max(q.x-(p.x+p.w),p.x-(q.x+q.w),0),Math.max(q
 function inRoom(r){const e=0.3,P=G.poly;
   if(![[r.x+e,r.y+e],[r.x+r.w-e,r.y+e],[r.x+e,r.y+r.d-e],[r.x+r.w-e,r.y+r.d-e]].every(([x,y])=>pip(x,y,P)))return false;
   return !P.some(([x,y])=>x>r.x+e&&x<r.x+r.w-e&&y>r.y+e&&y<r.y+r.d-e);}
+// Height, and height off the floor for wall-mounted items. Layouts saved before heights existed look up the room's own item.
+const orig=i=>roomDef(ST.cur).items.find(o=>o.id===i.id&&o.kind===i.kind)||{};
+const hgt=i=>i.h!=null?i.h:orig(i).h!=null?orig(i).h:HT[i.kind]||3,offFloor=i=>i.z!=null?i.z:orig(i).z!=null?orig(i).z:4.5;
 const clr=i=>i.clr!=null?i.clr:S().walkGap;
 function findSpot(w,d,skipId){
   const floor=S().items.filter(i=>!i.over&&i.id!==skipId),best=obs=>{let b=null;
@@ -292,7 +310,7 @@ function render(){
   $("issues").innerHTML=n?A.out.map(o=>`<li data-id="${esc(o.id)}">${esc(o.t)}</li>`).join(""):`<li class="good">No conflicts. Every item has its clearance.</li>`;
   $("showWalk").checked=s.showWalk!==false;$("walk").value=s.walkGap;$("preset").value=s.preset||"scan";
   $("undo").disabled=!hist.length;
-  renderSel();persist();
+  renderSel();persist();if(in3d)draw3d(A);
 }
 function renderSel(){
   const B=$("selBody"),s=S();
@@ -300,22 +318,38 @@ function renderSel(){
   const i=s.items.find(x=>x.id===sel);if(!i){sel=null;return renderSel();}
   const g=gapsOf(i),f=v=>isFinite(v)?fi(v):"–";
   B.innerHTML=`<div class="row"><input type="text" id="iName" value="${esc(i.name)}" aria-label="Name" maxlength="40"></div>
-  <div class="row"><label class="inl">W <input type="number" id="iW" step="0.25" min="0.5" max="40" value="${r2(i.w)}"></label><label class="inl">D <input type="number" id="iD" step="0.25" min="0.5" max="40" value="${r2(i.d)}"></label><label class="inl">Clearance <input type="number" id="iC" step="0.5" min="0" max="10" value="${r2(clr(i))}" ${i.clr==null?'title="Using the default clearance"':""}></label></div>
+  <div class="row"><label class="inl">W <input type="number" id="iW" step="0.25" min="0.5" max="40" value="${r2(i.w)}"></label><label class="inl">D <input type="number" id="iD" step="0.25" min="0.5" max="40" value="${r2(i.d)}"></label><label class="inl">H <input type="number" id="iH" step="0.25" min="0.1" max="20" value="${r2(hgt(i))}" title="Height, used in the 3D view"></label><label class="inl">Clearance <input type="number" id="iC" step="0.5" min="0" max="10" value="${r2(clr(i))}" ${i.clr==null?'title="Using the default clearance"':""}></label></div>
   <div class="row"><button id="iRot">Rotate 90°</button><button id="iFind">Find a spot</button><button id="iDup">Duplicate</button><button id="iLock">${i.lock?"Unlock":"Lock"}</button><button id="iDel" class="danger">Delete</button></div>
   <p class="muted">${fi(i.w)} × ${fi(i.d)}${i.over?"":`. Clear space: left ${f(g.l)}, right ${f(g.r)}, ${s.flip?"below":"above"} ${f(g.t)}, ${s.flip?"above":"below"} ${f(g.b)}`}. ${i.clr==null&&!i.over?"Uses the default clearance. ":""}${i.low?"Low-confidence scan item: check its real size. ":""}${i.over?"Wall-mounted or on a counter; doesn't block floor space. ":""}${i.lock?"Locked so it can't be dragged by accident.":""}</p>`;
   $("iName").onchange=e=>{push();i.name=e.target.value.trim()||i.name;render();};
   $("iW").onchange=e=>{const v=+e.target.value;if(v>0){push();i.w=v;render();}};
   $("iD").onchange=e=>{const v=+e.target.value;if(v>0){push();i.d=v;render();}};
+  $("iH").onchange=e=>{const v=+e.target.value;if(v>0){push();i.h=v;render();}};
   $("iC").onchange=e=>{const v=+e.target.value;if(v>=0){push();i.clr=v;render();}};
   $("iRot").onclick=()=>rot(i);
   $("iFind").onclick=()=>{push();const p=findSpot(i.w,i.d,i.id);i.x=p.x;i.y=p.y;render();$("loadMsg").textContent=p.moved?`No open spot fits ${i.name}: it's placed where only movable items are in the way.`:"";};
-  $("iDup").onclick=()=>{push();const n=cp(i);n.id="n"+(++s.seq);n.lock=0;n.low=0;n.over=0;const p=findSpot(n.w,n.d,null);n.x=p.x;n.y=p.y;s.items.push(n);sel=n.id;render();};
+  $("iDup").onclick=()=>{push();const n=cp(i);n.id="n"+(++s.seq);n.h=hgt(i);n.lock=0;n.low=0;n.over=0;const p=findSpot(n.w,n.d,null);n.x=p.x;n.y=p.y;s.items.push(n);sel=n.id;render();};
   $("iLock").onclick=()=>{push();i.lock=i.lock?0:1;render();};
   $("iDel").onclick=()=>del();
 }
 function rot(i){push();const cx=i.x+i.w/2,cy=i.y+i.d/2;[i.w,i.d]=[i.d,i.w];i.x=snap(cx-i.w/2);i.y=snap(cy-i.d/2);render();}
 function del(){if(!sel)return;push();S().items=S().items.filter(x=>x.id!==sel);sel=null;render();}
 function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:S().flip?G.BH-q.y:q.y};}
+// 3D view: same data, redrawn by render(). three.js loads the first time someone opens it.
+let in3d=false,view3=null,loading3=false;
+function draw3d(A){const s=S(),def=roomDef(ST.cur);
+  view3.update({room:ST.cur,def,BW:G.BW,BH:G.BH,zones:G.zones,runs:wallRuns(def),inside:(x,y)=>pip(x,y,G.poly),showWalk:s.showWalk!==false,
+    items:s.items.map(i=>({id:i.id,name:i.name,kind:i.kind,x:i.x,y:i.y,w:i.w,d:i.d,h:hgt(i),z:offFloor(i),over:i.over,lock:i.lock,c:clr(i),mach:isMach(i.kind),area:isArea(i.kind),bad:A.bad.has(i.id),sel:i.id===sel}))});}
+function setView(on){in3d=on;$("plan").toggleAttribute("hidden",on);$("stage").hidden=!on;$("flip").hidden=on;$("fit3").hidden=!on;$("v2").setAttribute("aria-pressed",!on);$("v3").setAttribute("aria-pressed",on);
+  $("viewMsg").textContent=on?(matchMedia("(pointer:coarse)").matches?"Drag to turn, pinch to zoom, two fingers to slide. Tap an item to select it.":"Drag to turn, scroll to zoom, right-drag to slide. Click an item to select it."):"";render();}
+$("v2").onclick=()=>{loading3=false;setView(false);};
+$("v3").onclick=async()=>{if(in3d||loading3)return;loading3=true;$("viewMsg").textContent="Loading the 3D view…";
+  try{if(!view3){const [T,O]=await Promise.all([import("three"),import("three-orbit")]);if(!view3)view3=makeView3d(T,O.OrbitControls,$("stage"),id=>{sel=id;render();});}
+    if(loading3)setView(true);}
+  catch(e){console.error(e);setView(false);$("viewMsg").textContent="The 3D view couldn't start. Check your internet connection, or try another browser.";}
+  loading3=false;};
+$("fit3").onclick=()=>view3.fit();
+const retheme=()=>{if(in3d)render();};new MutationObserver(retheme).observe(document.documentElement,{attributeFilter:["data-theme"]});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",retheme);
 let drag=null;
 svg.addEventListener("pointerdown",e=>{
   const rh=e.target.closest("[data-rot]");if(rh){const ri=S().items.find(x=>x.id===rh.dataset.rot);if(ri)rot(ri);e.preventDefault();return;}
